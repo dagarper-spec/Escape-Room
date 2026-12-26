@@ -121,6 +121,11 @@
   $('undo').onclick = () => { if (undo.length) restore(undo.pop()); };
   $('new').onclick = () => { remember(); restore(JSON.stringify(emptyLevel())); say('Nivel nuevo (Deshacer recupera el anterior).'); };
   $('save').onclick = () => say(store() ? 'Guardado en este navegador.' : 'Este navegador no deja guardar: usa "Copiar código".');
+  $('publish').onclick = () => {
+    level.cells = encodeCells(cells);
+    say(addMine(JSON.parse(data())) ? `"${level.name}" ya está en Niveles, en este navegador.` : 'Este navegador no deja guardar.');
+    scrollTo(0, 0);
+  };
   $('copy').onclick = () => {
     const text = data();
     $('code').value = text; $('code-box').open = true; $('code').select();

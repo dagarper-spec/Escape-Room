@@ -10,7 +10,13 @@
 <main>
 <a class="home" href="index.html">‹ Portada</a>
 <h1><span id="title">Niveles</span> <span id="state"></span></h1>
-<div id="list"><p id="empty">Aún no hay niveles aprobados. Crea uno en la <a href="fabrica.html">fábrica</a> y pásame su código.</p></div>
+<div id="list"><p id="empty">Aún no hay niveles. Crea uno en la <a href="fabrica.html">fábrica</a>.</p>
+<div id="levels"></div>
+<details><summary>Añadir un nivel con su código</summary>
+<textarea id="code" rows="4" aria-label="Código del nivel"></textarea>
+<div class="buttons"><button id="add">Añadir a la lista</button></div>
+</details>
+<p id="msg" role="status"></p></div>
 <div id="play-panel" hidden>
 <canvas id="game"></canvas>
 <div class="buttons tools" id="tools"></div>

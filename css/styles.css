@@ -22,3 +22,6 @@ a{color:#5eead4}
 h2{font-size:15px;margin:16px 0 4px}
 input[type=text],input[type=number],textarea{width:100%;min-width:0;padding:8px;border-radius:8px;border:1px solid #334155;background:#111a2e;color:inherit;font:inherit}
 label input[type=text],label input[type=number]{grid-column:2/-1}
+.row{display:flex;gap:6px;align-items:stretch;margin:8px 0}
+.row .big{margin:0;flex:1}
+.row button:not(.big){flex:0 0 52px}
