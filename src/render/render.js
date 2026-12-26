@@ -156,47 +156,153 @@ function paintSoil(g, room, cfg) {
   }
 }
 
-// La arena se pinta en una imagen pequeña reutilizada y se amplía sin suavizar.
-const SAND_COLORS = [null, [222, 184, 90], [234, 197, 96], [246, 214, 128], [56, 150, 235], [139, 92, 50]];
-const STEAM_COLOR = [205, 215, 230];
-const WOOD_DARK = [112, 72, 38], EMBERS = [[214, 74, 24], [245, 128, 32]], FLAMES = [[255, 150, 40], [255, 214, 90]];
-let sandCanvas, sandCtx, sandImage;
-function drawSand(ctx, sand) {
-  if (!sandCanvas) {
-    sandCanvas = document.createElement('canvas');
-    sandCanvas.width = sand.W; sandCanvas.height = sand.H;
-    sandCtx = sandCanvas.getContext('2d');
-    sandImage = sandCtx.createImageData(sand.W, sand.H);
-  }
-  const d = sandImage.data;
-  // el vapor es translúcido
-  for (let i = 0; i < sand.cells.length; i++) {
-    const v = sand.cells[i], p = i * 4;
-    let c = SAND_COLORS[v];
-    if (v === 5 && ((i / sand.W | 0) % 3 === 0)) c = WOOD_DARK; // vetas
-    else if (v === 8) c = STEAM_COLOR;
-    else if (v > 5) c = (v === 6 ? EMBERS : FLAMES)[Math.random() * 2 | 0]; // parpadeo
-    if (c) { d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; }
-    d[p + 3] = c ? (v === 8 ? 150 : 255) : 0;
-  }
-  sandCtx.putImageData(sandImage, 0, 0);
-  ctx.drawImage(sandCanvas, 0, 0);
+// Los materiales se pintan en una imagen reutilizada, con 2×2 píxeles por celda.
+const CELL_PX = 2;
+const SAND_TONES = [null, [214, 168, 82], [230, 190, 96], [244, 210, 122]];
+const GRAIN = Float32Array.from({ length: 1024 }, (_, i) => noise(i + 7)); // azar fijo ya calculado
+let cellCanvas, cellCtx, cellImage, glowCanvas, glowCtx, glowImage;
+
+function makeLayer(w, h) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  return [cv, g, g.createImageData(w, h)];
 }
 
+function drawCells(ctx, sand, t) {
+  const { W, H, cells } = sand;
+  if (!cellCanvas) {
+    [cellCanvas, cellCtx, cellImage] = makeLayer(W * CELL_PX, H * CELL_PX);
+    [glowCanvas, glowCtx, glowImage] = makeLayer(W / 2, H / 2);
+  }
+  const d = cellImage.data, glow = glowImage.data, row = W * CELL_PX * 4;
+  d.fill(0); glow.fill(0);
+  let fire = false;
+  const put = (o, r, g, b, a) => { d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = a; };
+  for (let x = 0; x < W; x++) {
+    let depth = 0; // cuánta agua hay encima
+    for (let y = 0; y < H; y++) {
+      const i = y * W + x, v = cells[i];
+      depth = v === 4 ? depth + 1 : 0;
+      if (!v) continue;
+      const above = y ? cells[i - W] : 0;
+      for (let q = 0; q < 4; q++) {
+        const qx = q & 1, qy = q >> 1, o = (y * CELL_PX + qy) * row + (x * CELL_PX + qx) * 4;
+        if (v <= 3) { // arena: grano que viaja con su tono, borde alto iluminado
+          const c = SAND_TONES[v], n = GRAIN[v * 97 + q * 31] * 34 - 17 + (!above && !qy ? 28 : 0);
+          put(o, c[0] + n, c[1] + n, c[2] + n * 0.6, 255);
+        } else if (v === 4) { // agua: más oscura cuanto más honda, con reflejos que se mueven
+          const k = Math.min(1, depth / 18);
+          if (!above && !qy && y) put(o, 196, 232, 255, 235); // espuma de la superficie
+          else {
+            const wave = Math.sin(x * 0.55 + qx * 0.27 + t * 2.2 + Math.sin(y * 0.8 + t)) *
+              Math.sin(y * 1.3 + qy - t * 1.4);
+            const shine = wave > 0.82 && depth < 14 ? 55 : 0;
+            put(o, 70 - 45 * k + shine, 168 - 90 * k + shine, 232 - 70 * k + shine, 185 + 45 * k);
+          }
+        } else if (v === 5) { // madera: vetas, canto claro arriba y sombra abajo
+          const streak = GRAIN[(((x + (y % 2) * 5) >> 2) + y * 37) & 1023];
+          let n = streak * 40 - 20 + (qy && y % 3 === 2 ? -28 : 0);
+          if (above !== 5 && !qy) n += 45;
+          if (cells[i + W] !== 5 && qy) n -= 35;
+          if (GRAIN[(x * 7 + y * 131) & 1023] > 0.975) n -= 40; // nudo
+          put(o, 146 + n, 96 + n * 0.75, 52 + n * 0.5, 255);
+        } else if (v === 6) { // brasa: carbón con vetas encendidas
+          // manchas al azar que cambian varias veces por segundo
+          const hot = GRAIN[(i * 4 + q) & 1023] * 0.7 + GRAIN[((x >> 1) * 7 + (y >> 1) * 53 + (t * 8 | 0) * 31) & 1023] * 1.3;
+          if (hot > 1.4) put(o, 255, 190, 60, 255); else if (hot > 0.7) put(o, 214, 72, 24, 255); else put(o, 74, 34, 26, 255);
+        } else if (v === 7) { // llama: parpadea del amarillo al rojo
+          const n = Math.random();
+          if (n > 0.2) put(o, 255, n > 0.75 ? 226 : n > 0.45 ? 150 : 84, n > 0.75 ? 120 : 36, 255);
+        } else { // vapor: nube tenue
+          const n = GRAIN[(i * 4 + q + (t * 6 | 0) * 13) & 1023];
+          put(o, 214, 220, 236, n > 0.3 ? 70 + n * 90 : 30);
+        }
+      }
+      if (v === 6 || v === 7) {
+        fire = true;
+        const g = ((y >> 1) * (W / 2) + (x >> 1)) * 4;
+        glow[g] = 255; glow[g + 1] = 120; glow[g + 2] = 30; glow[g + 3] = Math.min(255, glow[g + 3] + 90);
+        if (Math.random() < 0.004) spark(x + 0.5, y, Math.random() * 8 - 4, -10 - Math.random() * 16, 0.5 + Math.random() * 0.7, 0);
+      }
+    }
+  }
+  cellCtx.putImageData(cellImage, 0, 0);
+  ctx.drawImage(cellCanvas, 0, 0, W, H);
+  if (fire) { // resplandor: la luz del fuego, ampliada y suavizada, se suma a la escena
+    glowCtx.putImageData(glowImage, 0, 0);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = 0.22;
+    for (const grow of [2, 6, 12]) ctx.drawImage(glowCanvas, -grow, -grow * H / W, W + grow * 2, H + grow * 2 * H / W);
+    ctx.restore();
+  }
+}
+
+// Chispas y gotas: un depósito fijo de partículas que se reutilizan.
+const PARTICLES = Array.from({ length: 120 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, water: 0 }));
+let nextParticle = 0, lastTime = 0, lastWet = 0;
+function spark(x, y, vx, vy, life, water) {
+  const p = PARTICLES[nextParticle = (nextParticle + 1) % PARTICLES.length];
+  p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = life; p.water = water;
+}
+
+function drawParticles(ctx, melon, t) {
+  const dt = Math.min(0.05, t - lastTime);
+  lastTime = t;
+  // al entrar en el agua de golpe, salpica
+  if (melon.wet - lastWet > 0.03 && melon.wet < 0.7) {
+    for (let i = 0; i < 24; i++) {
+      const side = Math.random() * 2 - 1;
+      spark(melon.x + side * melon.a, melon.surface, side * 30, -20 - Math.random() * 45, 0.3 + Math.random() * 0.4, 1);
+    }
+  }
+  lastWet = melon.wet;
+  for (const p of PARTICLES) {
+    if (p.life <= 0) continue;
+    p.life -= dt; p.vy += (p.water ? 180 : -6) * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    ctx.fillStyle = p.water ? '#cdeaff' : p.life > 0.4 ? '#ffe08a' : '#ff7a2a';
+    ctx.fillRect(p.x, p.y, p.water ? 1 : 0.6, p.water ? 1 : 0.6);
+  }
+}
+
+// Piedra: borde oscuro, luz arriba y motas.
 function drawStrokes(ctx, strokes) {
   if (!strokes) return;
-  ctx.strokeStyle = '#64748b'; ctx.lineCap = 'round';
+  ctx.lineCap = 'round';
+  const line = (g, color, width, lift) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(g.x0, g.y0 - lift); ctx.lineTo(g.x1, g.y1 - lift); ctx.stroke();
+  };
+  for (const g of strokes) line(g, '#2b2633', g.r * 2 + 0.7, 0);
   for (const g of strokes) {
-    ctx.lineWidth = g.r * 2;
-    ctx.beginPath(); ctx.moveTo(g.x0, g.y0); ctx.lineTo(g.x1, g.y1); ctx.stroke();
+    line(g, '#6f6878', g.r * 2 - 0.3, 0);
+    line(g, '#aaa1ad', 0.8, g.r * 0.55);
+    for (let d = 2; d < g.len; d += 2.3) {
+      const n = noise(d + g.x0 * 3 + g.y0), x = g.x0 + g.tx * d, y = g.y0 + g.ty * d;
+      ctx.fillStyle = n > 0.5 ? '#877f8e' : '#534d5e';
+      ctx.fillRect(x - 0.4, y - 0.4 + (n - 0.5) * 1.6, 0.9, 0.9);
+    }
   }
 }
 
-// La salida: un aro que late.
+// La salida: una meta con bandera de cuadros y un aro que late.
 function drawExit(ctx, exit) {
-  const beat = Math.sin(Date.now() / 250);
-  ctx.lineWidth = 1.2; ctx.strokeStyle = '#facc15'; ctx.fillStyle = 'rgba(250,204,21,.18)';
-  ctx.beginPath(); ctx.arc(exit.x, exit.y, 7 + beat * 0.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  const t = Date.now() / 1000, beat = Math.sin(t * 4), { x, y } = exit;
+  ctx.fillStyle = 'rgba(250,204,21,.16)';
+  ctx.beginPath(); ctx.arc(x, y, 8 + beat, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 0.8; ctx.strokeStyle = '#ffd95e';
+  ctx.beginPath(); ctx.arc(x, y, 6.5 + beat * 0.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x - 3.5, y - 7, 0.8, 12);
+  for (let i = 0; i < 5; i++) {
+    const wave = Math.round(Math.sin(t * 6 - i) * 2) / 4;
+    for (let j = 0; j < 3; j++) {
+      ctx.fillStyle = (i + j) % 2 ? '#1f1b2e' : '#fff6df';
+      ctx.fillRect(x - 2.7 + i * 1.4, y - 7 + j * 1.4 + wave, 1.4, 1.4);
+    }
+  }
 }
 
 // Sombra bajo el melón cuando está apoyado.
@@ -217,7 +323,8 @@ function drawScene(ctx, room, melon, sprites, cfg, sand) {
   drawScenery(ctx, room, cfg);
   drawStrokes(ctx, room.strokes);
   if (room.exit) drawExit(ctx, room.exit);
-  drawSand(ctx, sand);
+  const t = performance.now() / 1000;
+  drawCells(ctx, sand, t);
   drawShadow(ctx, melon);
   paintMelon(sprites, melon.yaw, melon.angle + melon.face);
   const size = sprites.n / MELON_PX, snap = v => Math.round(v * MELON_PX) / MELON_PX;
@@ -228,8 +335,9 @@ function drawScene(ctx, room, melon, sprites, cfg, sand) {
     ctx.beginPath();
     ctx.ellipse(melon.x, melon.y, Math.hypot(melon.a * Math.cos(melon.yaw), melon.b * Math.sin(melon.yaw)), melon.b, melon.angle, 0, Math.PI * 2);
     ctx.clip();
-    ctx.fillStyle = 'rgba(56,150,235,.45)';
+    ctx.fillStyle = 'rgba(40,130,215,.42)';
     ctx.fillRect(0, melon.surface, cfg.width, cfg.height);
     ctx.restore();
   }
+  drawParticles(ctx, melon, t);
 }
