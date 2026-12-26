@@ -115,8 +115,21 @@ function createSand(cfg) {
       if (!len || m.count === m.contacts.length) continue;
       const k = m.contacts[m.count++];
       k.nx = sx / len; k.ny = sy / len; k.depth = Math.min(deep, 1);
-      k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0;
+      k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = true;
     }
+  }
+
+  // Cuánta arena rodea al melón: si baja, le han quitado apoyo.
+  function around(m, half) {
+    place(m, half);
+    const reach = half + 2;
+    let n = 0;
+    for (let y = Math.max(0, Math.floor(m.y - reach)); y <= Math.min(H - 1, m.y + reach); y++) {
+      for (let x = Math.max(0, Math.floor(m.x - reach)); x <= Math.min(W - 1, m.x + reach); x++) {
+        if (cells[y * W + x] && distance(x + 0.5, y + 0.5) < body.r + 1.5) n++;
+      }
+    }
+    return n;
   }
 
   function paint(px, py, radius, m, half) {
@@ -140,6 +153,6 @@ function createSand(cfg) {
     }
   }
 
-  return { W, H, cells, reset, step, displace, contacts, paint, erase };
+  return { W, H, cells, reset, step, displace, contacts, around, paint, erase };
 }
 if (typeof module !== 'undefined') module.exports = { createSand };

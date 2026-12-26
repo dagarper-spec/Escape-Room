@@ -7,6 +7,7 @@ function createMelon(x, y, angle, cfg) {
     face: 0,  // rodadura vista de frente
     phase: 'oval', // oval → intro → face → brake → top → oval
     target: 0, dir: 1, yawSpeed: 0, from: 0, brakeSpeed: 0, progress: 0,
+    pinned: false, pinTime: 0, pinX: x, pinY: y, pinSand: 0, sawLeft: false, sawRight: false, shake: 0, // encajado
     slowTime: 0, stuckTime: 0, stuckX: x, stuckY: y,
     invMass: 1, invI: 4 / (a * a + b * b),
     still: 0, asleep: false,
@@ -34,9 +35,21 @@ function findContacts(m, segments) {
       if (depth < -0.05 || depth > m.b * 1.5 || along < 0 || along > g.len) continue;
       const k = m.contacts[m.count++];
       k.rx = cx - g.nx * m.b - m.x; k.ry = cy - g.ny * m.b - m.y;
-      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0;
+      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0; k.sand = false;
     }
   }
+}
+
+// Freno al rodar: más en llano que en cuesta, y más sobre arena que sobre piedra.
+function resistance(m, slope, cfg) {
+  let sand = 0, ground = 0;
+  for (let i = 0; i < m.count; i++) {
+    if (m.contacts[i].ny >= -0.5) continue;
+    ground++;
+    if (m.contacts[i].sand) sand++;
+  }
+  const base = Math.abs(slope) < 0.08 ? cfg.flatResist : cfg.rollResist;
+  return base * (ground ? 1 + (cfg.sandResist - 1) * sand / ground : 1);
 }
 
 // Al rodar solo aceleran dos tercios de la gravedad de la cuesta.
@@ -51,7 +64,7 @@ function roll(m, cfg) {
   const pull = cfg.gravity * ty;
   // con poco rozamiento no llega a rodar del todo y resbala más
   v -= Math.sign(pull) * Math.min(Math.abs(pull) / 3, cfg.friction * cfg.gravity * Math.abs(ny)) * dt;
-  v -= Math.sign(v) * Math.min(Math.abs(v), cfg.rollResist * cfg.gravity * dt);
+  v -= Math.sign(v) * Math.min(Math.abs(v), resistance(m, ty, cfg) * cfg.gravity * dt);
   const d = v - (m.vx * tx + m.vy * ty);
   m.vx += tx * d; m.vy += ty * d;
 }
@@ -165,11 +178,63 @@ function effectiveMass(m, k, dx, dy) {
 
 // Impulso externo en un punto del mundo (hoy el dedo; mañana arena o agua).
 function push(m, px, py, ix, iy) {
+  // encajado, unos pocos granos removidos no bastan para sacarlo
+  if (m.pinned) {
+    m.shake += Math.hypot(ix, iy);
+    if (m.shake < 12) return;
+  }
   applyImpulse(m, { rx: px - m.x, ry: py - m.y }, ix, iy);
   wake(m);
 }
 
-function wake(m) { m.asleep = false; m.still = 0; }
+function wake(m) {
+  m.asleep = false; m.still = 0;
+  m.pinned = false; m.pinTime = 0; m.shake = 0; m.sawLeft = m.sawRight = false;
+}
+
+// Encajado: en un rato no sale de un hueco pequeño y le han frenado los dos lados
+// (no hace falta que a la vez: al temblar da saltitos de uno a otro).
+function checkWedge(m, sand, cfg) {
+  if (Math.hypot(m.x - m.pinX, m.y - m.pinY) > cfg.wedgeRoom) {
+    m.pinX = m.x; m.pinY = m.y; m.pinTime = 0; m.sawLeft = m.sawRight = false;
+    return;
+  }
+  let ground = false;
+  for (let i = 0; i < m.count; i++) {
+    const k = m.contacts[i];
+    if (k.nx > 0.3) m.sawLeft = true;
+    if (k.nx < -0.3) m.sawRight = true;
+    if (k.ny < -0.5) ground = true;
+  }
+  m.pinTime += cfg.step;
+  // solo se planta tocando suelo, para no quedarse flotando a media sacudida
+  if (m.pinTime < cfg.wedgeTime || !m.sawLeft || !m.sawRight || !ground) return;
+  m.pinned = true;
+  m.vx = m.vy = m.w = 0;
+  m.pinSand = sand ? sand.around(m, halfLength(m)) : 0;
+  if (m.phase !== 'oval') {
+    m.phase = 'top';
+    m.yawSpeed = 0;
+    m.target = Math.round(m.yaw / Math.PI) * Math.PI; // termina de girar hasta verse en óvalo
+    trimFace(m);
+  }
+}
+
+// Plantado: no se mueve; solo acaba su giro. Despierta si lo golpean o le quitan arena.
+function holdMelon(m, sand, cfg) {
+  m.shake = Math.max(0, m.shake - 6 * cfg.step); // los toques sueltos se olvidan
+  if (m.phase !== 'oval') { // mientras gira aparta granos: aún no se cuenta el apoyo
+    animate(m, cfg);
+    m.vx = m.vy = m.w = 0;
+    m.pinSand = -1;
+    return true;
+  }
+  const n = sand ? sand.around(m, halfLength(m)) : 0;
+  if (m.pinSand < 0) m.pinSand = n;
+  if (n < m.pinSand * 0.6) { wake(m); return false; }
+  m.asleep = true;
+  return true;
+}
 
 // ¿Puede quedarse así? El peso debe caer sobre el apoyo y la postura ser estable.
 function isBalanced(m) {
@@ -192,6 +257,7 @@ function touch(m, segments, sand) {
 
 // Un paso fijo: gravedad, choques, rodadura, avance y reposo.
 function stepMelon(m, segments, cfg, sand) {
+  if (m.pinned && holdMelon(m, sand, cfg)) return;
   if (m.asleep) {
     if (!sand) return;
     // dormido: solo despierta si le quitan el apoyo (o lo golpean, ver push)
@@ -232,6 +298,9 @@ function stepMelon(m, segments, cfg, sand) {
   }
 
   if (m.count) m.w *= 0.97; // apaga pronto el balanceo
+
+  checkWedge(m, sand, cfg);
+  if (m.pinned) return;
 
   // Reposo: tras medio segundo casi sin moverse, se queda clavado.
   const oval = m.phase === 'oval' && Math.abs(Math.sin(m.yaw)) < 0.01 &&

@@ -8,6 +8,8 @@ El juego se construye desde cero, poco a poco. `prototype/` es solo una cantera 
 3. En reposo y sin cambios a su alrededor, no tiembla ni se desliza.
 4. Es un óvalo con peso y ángulo, como un balón de rugby: hace la peonza al arrancar y al frenar, y rueda de frente en marcha.
 
+- Frena más en llano que en rampa, y más sobre arena que sobre piedra. Encajado, se queda como caiga.
+
 ## Los elementos (idea tomada de Noita)
 Cada celda es un material con reglas cortas. Se calcula de abajo arriba.
 
