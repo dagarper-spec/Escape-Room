@@ -1,15 +1,18 @@
-// Arena y agua: una celda por unidad del mundo, con las reglas de Noita.
+// Arena, agua, madera y fuego: una celda por unidad del mundo, con las reglas de Noita.
 // Arena: abajo y, si no, en diagonal. Agua: igual y, si no puede, a los lados hasta nivelarse.
-const WATER = 4; // 1..3 son tonos de arena
+// Madera: no cae y sujeta lo que tenga encima. Fuego: sube, dura poco y prende la madera.
+const WATER = 4, WOOD = 5, BURNING = 6, FIRE = 7; // 1..3 son tonos de arena
+const isWood = c => c === WOOD || c === BURNING;
 const isSand = c => c > 0 && c < WATER;
 // Memoria reservada una sola vez: no se crean granos como objetos.
 function createSand(cfg) {
   const W = cfg.width, H = cfg.height, N = W * H;
-  const cells = new Uint8Array(N);    // 0 vacío, 1..3 arena (tono), 4 agua
+  const cells = new Uint8Array(N);    // 0 vacío, 1..3 arena, 4 agua, 5 madera, 6 ardiendo, 7 llama
   const solid = new Uint8Array(N);    // terreno fijo de la sala
   const moving = new Uint8Array(N);   // grano en movimiento: puede empujar
   const anchored = new Uint8Array(N); // apoyado en el suelo: puede sostener al melón
   const done = new Uint8Array(N);     // ya actualizado en este paso
+  const life = new Uint16Array(N);    // pasos que le quedan al fuego
   // forma del melón en este paso: un segmento (su eje) con radio b
   const body = { x: 0, y: 0, ax: 1, ay: 0, off: 0, r: 0, px: 0, py: 0 };
 
@@ -36,7 +39,7 @@ function createSand(cfg) {
     return Math.hypot(cx - body.px, cy - body.py);
   }
 
-  const free = i => !cells[i] && !solid[i];
+  const free = i => (!cells[i] || cells[i] === FIRE) && !solid[i]; // una llama no estorba
 
   const flow = new Int8Array(N); // hacia dónde venía corriendo cada gota
 
@@ -58,6 +61,9 @@ function createSand(cfg) {
         const x = leftFirst ? n : W - 1 - n, i = y * W + x;
         if (!cells[i] || done[i]) continue;
         if (cells[i] === WATER) { stepWater(i, x, y, hit); continue; }
+        if (cells[i] === WOOD) { anchored[i] = 1; continue; }
+        if (cells[i] === BURNING) { stepBurning(i, y); continue; }
+        if (cells[i] === FIRE) { stepFlame(i, y); continue; }
         const side = Math.random() < 0.5 ? 1 : -1;
         let moved = false;
         for (let t = 0; t < 3 && !moved; t++) {
@@ -79,6 +85,51 @@ function createSand(cfg) {
         const below = i + W;
         anchored[i] = solid[below] || anchored[below] || anchored[below - 1] || anchored[below + 1] ? 1 : 0;
       }
+    }
+  }
+
+  function ignite(i) {
+    cells[i] = BURNING; life[i] = 150 + (Math.random() * 150 | 0); anchored[i] = 1; done[i] = 1;
+  }
+
+  function flame(i) {
+    cells[i] = FIRE; life[i] = 30 + (Math.random() * 50 | 0); anchored[i] = moving[i] = 0; done[i] = 1;
+  }
+
+  // Uno de los 8 vecinos, al azar.
+  function neighbour(i) {
+    const n = Math.random() * 8 | 0, k = n < 4 ? n : n + 1;
+    return i + (k % 3 - 1) + ((k / 3 | 0) - 1) * W;
+  }
+
+  // Madera mojada: con agua al lado, debajo o empapando desde arriba (hasta 4 celdas).
+  function wet(i) {
+    if (cells[i - 1] === WATER || cells[i + 1] === WATER || cells[i + W] === WATER) return true;
+    for (let k = 1; k <= 4; k++) {
+      const c = cells[i - k * W];
+      if (c === WATER) return true;
+      if (!isWood(c)) break;
+    }
+    return false;
+  }
+
+  // Madera en llamas: el agua la apaga; si no, contagia a un vecino y se consume.
+  function stepBurning(i, y) {
+    if (wet(i)) { cells[i] = WOOD; return; }
+    if (!--life[i]) { cells[i] = 0; anchored[i] = 0; return; }
+    const to = neighbour(i);
+    if (cells[to] === WOOD && Math.random() < 0.12 && !wet(to)) ignite(to);
+    if (y > 0 && !cells[i - W] && !solid[i - W] && Math.random() < 0.08) flame(i - W);
+  }
+
+  // Llama suelta: sube temblando, prende madera y se apaga sola (o con agua).
+  function stepFlame(i, y) {
+    const to = neighbour(i);
+    if (cells[to] === WATER || !--life[i]) { cells[i] = 0; return; }
+    if (cells[to] === WOOD && Math.random() < 0.25 && !wet(to)) ignite(to);
+    const up = i - W + (Math.random() * 3 | 0) - 1;
+    if (y > 0 && Math.random() < 0.3 && !cells[up] && !solid[up]) {
+      cells[up] = FIRE; cells[i] = 0; life[up] = life[i]; done[up] = 1;
     }
   }
 
@@ -129,7 +180,8 @@ function createSand(cfg) {
         if (x < 0 || x >= W) continue;
         for (let y = top; y <= bottom; y++) {
           const i = y * W + x;
-          if (solid[i] || isSand(cells[i])) break;
+          if (isWood(cells[i]) && y < m.y) continue; // bajo una tapa sigue habiendo agua
+          if (solid[i] || isSand(cells[i]) || isWood(cells[i])) break;
           if (cells[i] === WATER && !free(i + W)) { // una gota suelta en el aire no cuenta
             sum += y; found++;
             if (side < 0) left++; else right++;
@@ -166,7 +218,7 @@ function createSand(cfg) {
       const tx = Math.round(x + nx * s), ty = Math.round(y + ny * s);
       if (tx < 0 || tx >= W || ty < 0 || ty >= H) return false;
       const to = ty * W + tx;
-      if (solid[to]) return false; // no atraviesa paredes
+      if (solid[to] || isWood(cells[to])) return false; // no atraviesa paredes ni madera
       if (free(to) && distance(tx + 0.5, ty + 0.5) >= body.r) { move(i, to); return true; }
     }
     return false;
@@ -175,12 +227,15 @@ function createSand(cfg) {
   // Apoyos de arena asentada: un contacto por cada extremo del melón.
   function contacts(m, half) {
     const off = half - m.b, reach = m.b + 0.5;
-    for (let end = -1; end <= 1; end += 2) {
+    for (let end = -1; end <= 1; end++) {
       const cx = m.x + Math.cos(m.angle) * off * end, cy = m.y + Math.sin(m.angle) * off * end;
+      woodContacts(m, cx, cy);
+      if (end === 0) continue; // la arena solo se mira en los extremos
       let sx = 0, sy = 0, deep = 0;
       for (let y = Math.max(0, Math.floor(cy - reach)); y <= Math.min(H - 1, cy + reach); y++) {
         for (let x = Math.max(0, Math.floor(cx - reach)); x <= Math.min(W - 1, cx + reach); x++) {
-          if (!anchored[y * W + x]) continue;
+          const i = y * W + x;
+          if (!anchored[i] || isWood(cells[i])) continue;
           const dx = cx - x - 0.5, dy = cy - y - 0.5, d = Math.hypot(dx, dy), pen = reach - d;
           if (pen < -0.05 || d < 0.01 || dy / d > 0.5) continue; // lo que está encima no sostiene
           const weight = Math.max(0.02, pen);
@@ -188,34 +243,67 @@ function createSand(cfg) {
         }
       }
       const len = Math.hypot(sx, sy);
-      if (!len || m.count === m.contacts.length) continue;
-      const k = m.contacts[m.count++];
-      k.nx = sx / len; k.ny = sy / len; k.depth = Math.min(deep, 1);
-      k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = true;
+      if (len) addContact(m, cx, cy, sx / len, sy / len, Math.min(deep, 1), true);
     }
   }
 
-  // Cuánta arena rodea al melón: si baja, le han quitado apoyo.
+  function addContact(m, cx, cy, nx, ny, depth, sandy) {
+    if (m.count === m.contacts.length) return;
+    const k = m.contacts[m.count++];
+    k.nx = nx; k.ny = ny; k.depth = depth;
+    k.rx = cx - nx * m.b - m.x; k.ry = cy - ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = sandy;
+  }
+
+  // La madera es rígida, como la piedra: cuenta el punto más cercano de cada tabla,
+  // por cualquier lado, y un segundo apoyo si hay un rincón.
+  const best = [{ d: 0, nx: 0, ny: 0 }, { d: 0, nx: 0, ny: 0 }];
+  function woodContacts(m, cx, cy) {
+    const reach = m.b + 0.05;
+    best[0].d = best[1].d = Infinity;
+    for (let y = Math.max(0, Math.floor(cy - reach)); y <= Math.min(H - 1, cy + reach); y++) {
+      for (let x = Math.max(0, Math.floor(cx - reach)); x <= Math.min(W - 1, cx + reach); x++) {
+        if (!isWood(cells[y * W + x])) continue;
+        const dx = cx - Math.max(x, Math.min(x + 1, cx)), dy = cy - Math.max(y, Math.min(y + 1, cy));
+        const d = Math.hypot(dx, dy);
+        if (d > reach || d < 0.01) continue;
+        const nx = dx / d, ny = dy / d, same = nx * best[0].nx + ny * best[0].ny > 0.7;
+        if (d < best[0].d) {
+          if (!same) Object.assign(best[1], best[0]);
+          best[0].d = d; best[0].nx = nx; best[0].ny = ny;
+        } else if (!same && d < best[1].d) { best[1].d = d; best[1].nx = nx; best[1].ny = ny; }
+      }
+    }
+    for (const c of best) if (c.d <= reach) addContact(m, cx, cy, c.nx, c.ny, m.b - c.d, false);
+  }
+
+  // Cuánta arena y madera rodean al melón: si baja, le han quitado apoyo.
   function around(m, half) {
     place(m, half);
     const reach = half + 2;
     let n = 0;
     for (let y = Math.max(0, Math.floor(m.y - reach)); y <= Math.min(H - 1, m.y + reach); y++) {
       for (let x = Math.max(0, Math.floor(m.x - reach)); x <= Math.min(W - 1, m.x + reach); x++) {
-        if (isSand(cells[y * W + x]) && distance(x + 0.5, y + 0.5) < body.r + 1.5) n++;
+        const c = cells[y * W + x];
+        if ((isSand(c) || isWood(c)) && distance(x + 0.5, y + 0.5) < body.r + 1.5) n++;
       }
     }
     return n;
   }
 
+  const DENSITY = { sand: 0.12, water: 0.25, wood: 1, fire: 0.08 };
   function paint(px, py, radius, m, half, type = 'sand') {
     place(m, half);
     for (let y = Math.floor(py - radius); y <= py + radius; y++) {
       for (let x = Math.floor(px - radius); x <= px + radius; x++) {
         if (x < 0 || x >= W || y < 0 || y >= H || Math.hypot(x + 0.5 - px, y + 0.5 - py) > radius) continue;
         const i = y * W + x;
-        if (!free(i) || Math.random() > (type === 'water' ? 0.25 : 0.12) || distance(x + 0.5, y + 0.5) < body.r) continue;
-        cells[i] = type === 'water' ? WATER : 1 + (Math.random() * 3 | 0); moving[i] = 1; flow[i] = 0; anchored[i] = 0;
+        if (type === 'fire' && cells[i] === WOOD) { if (Math.random() < 0.05) ignite(i); continue; }
+        if (!free(i) || Math.random() > DENSITY[type]) continue;
+        if (type === 'fire') { flame(i); continue; }
+        if (distance(x + 0.5, y + 0.5) < body.r + (type === 'wood' ? 0.5 : 0)) continue;
+        flow[i] = 0;
+        if (type === 'wood') { cells[i] = WOOD; anchored[i] = 1; moving[i] = 0; continue; }
+        cells[i] = type === 'water' ? WATER : 1 + (Math.random() * 3 | 0); moving[i] = 1; anchored[i] = 0;
       }
     }
   }

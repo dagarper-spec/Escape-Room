@@ -34,7 +34,8 @@ function makeSprite(a, b, yaw) {
 }
 
 // La arena se pinta en una imagen pequeña reutilizada y se amplía sin suavizar.
-const SAND_COLORS = [null, [222, 184, 90], [234, 197, 96], [246, 214, 128], [56, 150, 235]];
+const SAND_COLORS = [null, [222, 184, 90], [234, 197, 96], [246, 214, 128], [56, 150, 235], [139, 92, 50]];
+const WOOD_DARK = [112, 72, 38], EMBERS = [[214, 74, 24], [245, 128, 32]], FLAMES = [[255, 150, 40], [255, 214, 90]];
 let sandCanvas, sandCtx, sandImage;
 function drawSand(ctx, sand) {
   if (!sandCanvas) {
@@ -45,7 +46,10 @@ function drawSand(ctx, sand) {
   }
   const d = sandImage.data;
   for (let i = 0; i < sand.cells.length; i++) {
-    const c = SAND_COLORS[sand.cells[i]], p = i * 4;
+    const v = sand.cells[i], p = i * 4;
+    let c = SAND_COLORS[v];
+    if (v === 5 && ((i / sand.W | 0) % 3 === 0)) c = WOOD_DARK; // vetas
+    else if (v > 5) c = (v === 6 ? EMBERS : FLAMES)[Math.random() * 2 | 0]; // parpadeo
     if (c) { d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; }
     d[p + 3] = c ? 255 : 0;
   }

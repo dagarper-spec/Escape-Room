@@ -30,7 +30,7 @@
   // Lógica de un paso: dedo, arena y melón.
   function update() {
     const m = app.melon, p = app.pointer;
-    if (p && (app.tool === 'sand' || app.tool === 'water')) sand.paint(p.x, p.y, CONFIG.brush, m, halfLength(m), app.tool);
+    if (p && app.tool !== 'erase' && app.tool !== 'push') sand.paint(p.x, p.y, CONFIG.brush, m, halfLength(m), app.tool);
     if (p && app.tool === 'erase') sand.erase(p.x, p.y, CONFIG.brush + 1);
     sand.step(m, halfLength(m), hit);
     stepMelon(m, app.room.segments, CONFIG, sand);

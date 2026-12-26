@@ -11,3 +11,4 @@ button[aria-pressed="true"]{background:#0f766e;border-color:#2dd4bf}
 .buttons button{min-width:0;padding-inline:4px}
 label{display:grid;grid-template-columns:90px 1fr 44px;gap:8px;align-items:center;margin:8px 0}
 p{color:#94a3b8;line-height:1.4}
+.buttons.tools{display:grid;grid-template-columns:repeat(3,1fr)}
