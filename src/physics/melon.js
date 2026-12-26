@@ -5,8 +5,8 @@ function createMelon(x, y, angle, cfg) {
     x, y, angle, vx: 0, vy: 0, w: 0, a, b,
     yaw: 0,   // giro hacia el espectador (0 = de perfil, -90° = rabito de frente)
     face: 0,  // rodadura vista de frente
-    phase: 'oval', // oval → intro → face → brake → top → oval
-    target: 0, dir: 1, yawSpeed: 0, from: 0, brakeSpeed: 0, progress: 0,
+    phase: 'oval', // oval (parado) → intro → face → brake → oval
+    target: 0, dir: 1, yawSpeed: 0, brakeSpeed: 0,
     pinned: false, pinTime: 0, pinX: x, pinY: y, pinSand: 0, sawLeft: false, sawRight: false, shake: 0, // encajado
     slowTime: 0, stuckTime: 0, stuckX: x, stuckY: y,
     invMass: 1, invI: 4 / (a * a + b * b),
@@ -69,6 +69,9 @@ function roll(m, cfg) {
   m.vx += tx * d; m.vy += ty * d;
 }
 
+// Metido entre dos apoyos (los ha tocado hace poco desde ambos lados).
+function isWedged(m) { return m.sawLeft && m.sawRight; }
+
 // ¿De verdad se va a parar? Al dar la vuelta en una cuesta la velocidad
 // pasa por cero, pero la pendiente lo va a mover otra vez: eso no cuenta.
 function isStopping(m, speed, cfg) {
@@ -91,37 +94,32 @@ function trimFace(m) {
   m.face -= Math.round(m.face / period) * period;
 }
 
-// Peonza al arrancar, rueda de frente en marcha y otra peonza al frenar.
+// Peonza al arrancar, rueda de frente en marcha y otra peonza que se apaga al frenar.
+// Nunca se le fuerza una postura final: se queda como le deje el giro.
 const STRIPES = 9; // de frente, girar 1/9 de vuelta se ve idéntico
 function animate(m, cfg) {
   const dt = cfg.step, v = m.vx * Math.cos(m.angle) + m.vy * Math.sin(m.angle), speed = Math.abs(v);
   const stopping = isStopping(m, speed, cfg);
   const flat = Math.abs(Math.sin(m.angle)) * 2 / 3 <= cfg.rollResist;
-  const still = m.phase === 'oval' || m.phase === 'top';
-  if (still && speed > cfg.faceOn) {
-    if (speed > 1) m.dir = Math.sign(v);
+  if (speed > 1 && m.phase !== 'oval') m.dir = Math.sign(v);
+
+  if (m.phase === 'oval' && speed > cfg.faceOn && !isWedged(m)) { // entre dos apoyos no hace peonza
+    m.dir = Math.sign(v);
     m.phase = 'intro';
     m.target = introTurn(m);
+    trimFace(m);
   } else if (m.phase === 'face' && m.count && flat && speed < cfg.brakeAt && speed > cfg.faceOff) {
     m.phase = 'brake';
-    m.from = m.yaw;
     m.brakeSpeed = speed;
-    m.progress = 0;
-    m.target = Math.round((m.yaw + m.dir * 1.5 * Math.PI) / Math.PI) * Math.PI;
+    m.yawSpeed = 0;
     trimFace(m);
   } else if (m.phase === 'brake' && speed > m.brakeSpeed + 5) {
     m.phase = 'face'; // lo han vuelto a lanzar
-  } else if (!still && stopping) {
-    if (m.phase !== 'brake') m.target = Math.round((m.yaw + m.dir * Math.PI / 2) / Math.PI) * Math.PI;
-    // si se frenó de golpe (p. ej. contra la pared), se tumba hacia el perfil más cercano
-    else if (Math.abs(m.target - m.yaw) > Math.PI / 2) m.target = Math.round(m.yaw / Math.PI) * Math.PI;
-    trimFace(m);
-    m.phase = 'top';
-    m.yawSpeed = 0;
+  } else if (m.phase !== 'oval' && stopping) {
+    m.phase = 'oval'; // parado: conserva la postura que lleve
   }
 
   if (m.phase === 'face') {
-    if (speed > 1) m.dir = Math.sign(v);
     // rabito hacia el espectador (yaw = -90°), por el camino más corto
     const front = Math.atan2(Math.sin(-Math.PI / 2 - m.yaw), Math.cos(-Math.PI / 2 - m.yaw));
     m.yaw += Math.max(-8 * dt, Math.min(8 * dt, front));
@@ -132,21 +130,13 @@ function animate(m, cfg) {
     m.face -= Math.max(-4 * dt, Math.min(4 * dt, m.face));
     if (Math.abs(left) < 0.01) { m.yaw = m.target; m.phase = 'face'; }
   } else {
-    if (m.phase === 'brake') { // peonza final: avanza a medida que pierde velocidad
-      m.progress = Math.max(m.progress, Math.min(1, (m.brakeSpeed - speed) / (m.brakeSpeed - cfg.faceOff)));
-      const left = m.from + (m.target - m.from) * m.progress - m.yaw;
-      m.yaw += Math.max(-8 * dt, Math.min(8 * dt, left));
-    }
-    m.face -= Math.max(-4 * dt, Math.min(4 * dt, m.face)); // endereza las rayas
-    if (m.phase === 'top') { // muelle amortiguado: llega, se pasa un poco y se asienta
-      const pull = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, m.target - m.yaw));
-      m.yawSpeed += (cfg.settleSpring * pull - cfg.settleDamp * m.yawSpeed) * dt;
-      m.yawSpeed = Math.max(-9, Math.min(9, m.yawSpeed));
-      m.yaw += m.yawSpeed * dt;
-      if (Math.abs(m.target - m.yaw) < 0.01 && Math.abs(m.yawSpeed) < 0.08) { m.yaw = m.target; m.phase = 'oval'; }
-    }
-    // en llano y sin impulso suficiente para rodar, no se queda patinando en óvalo
-    if (m.phase !== 'brake' && m.count && flat) m.vx *= 0.97;
+    // el giro sigue a la velocidad y, si se frena en seco, se apaga por inercia
+    const spin = m.phase === 'brake' ? m.dir * speed * cfg.spinPerUnit : 0;
+    m.yawSpeed += (spin - m.yawSpeed) * Math.min(1, 6 * dt);
+    m.yaw += m.yawSpeed * dt;
+    if (m.phase === 'brake') m.face -= Math.max(-4 * dt, Math.min(4 * dt, m.face)); // endereza las rayas
+    // en llano y sin impulso suficiente para rodar, no se queda patinando
+    else if (m.count && flat) m.vx *= 0.97;
   }
   alignToGround(m);
 }
@@ -209,30 +199,16 @@ function checkWedge(m, sand, cfg) {
   m.pinTime += cfg.step;
   // solo se planta tocando suelo, para no quedarse flotando a media sacudida
   if (m.pinTime < cfg.wedgeTime || !m.sawLeft || !m.sawRight || !ground) return;
-  m.pinned = true;
-  m.vx = m.vy = m.w = 0;
+  m.pinned = m.asleep = true;
+  m.vx = m.vy = m.w = m.yawSpeed = 0;
+  m.phase = 'oval';
   m.pinSand = sand ? sand.around(m, halfLength(m)) : 0;
-  if (m.phase !== 'oval') {
-    m.phase = 'top';
-    m.yawSpeed = 0;
-    m.target = Math.round(m.yaw / Math.PI) * Math.PI; // termina de girar hasta verse en óvalo
-    trimFace(m);
-  }
 }
 
-// Plantado: no se mueve; solo acaba su giro. Despierta si lo golpean o le quitan arena.
+// Plantado: no se mueve ni gira. Despierta si lo golpean o le quitan arena.
 function holdMelon(m, sand, cfg) {
   m.shake = Math.max(0, m.shake - 6 * cfg.step); // los toques sueltos se olvidan
-  if (m.phase !== 'oval') { // mientras gira aparta granos: aún no se cuenta el apoyo
-    animate(m, cfg);
-    m.vx = m.vy = m.w = 0;
-    m.pinSand = -1;
-    return true;
-  }
-  const n = sand ? sand.around(m, halfLength(m)) : 0;
-  if (m.pinSand < 0) m.pinSand = n;
-  if (n < m.pinSand * 0.6) { wake(m); return false; }
-  m.asleep = true;
+  if (sand && sand.around(m, halfLength(m)) < m.pinSand * 0.6) { wake(m); return false; }
   return true;
 }
 
@@ -303,9 +279,8 @@ function stepMelon(m, segments, cfg, sand) {
   if (m.pinned) return;
 
   // Reposo: tras medio segundo casi sin moverse, se queda clavado.
-  const oval = m.phase === 'oval' && Math.abs(Math.sin(m.yaw)) < 0.01 &&
-    Math.abs(Math.sin(m.face / 2)) < 0.01;
-  const slow = oval && isBalanced(m) && Math.hypot(m.vx, m.vy) < 1.5 && Math.abs(m.w) < 0.12;
+  const slow = m.phase === 'oval' && Math.abs(m.yawSpeed) < 0.1 && isBalanced(m) &&
+    Math.hypot(m.vx, m.vy) < 1.5 && Math.abs(m.w) < 0.12;
   m.still = slow ? m.still + dt : 0;
   if (m.still > 0.5) { m.asleep = true; m.vx = m.vy = m.w = 0; }
 }

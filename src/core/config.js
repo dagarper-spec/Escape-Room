@@ -8,12 +8,11 @@ const CONFIG = {
   friction: 0.7,
   restitution: 0.18,
   faceOn: 15,             // velocidad a la que se pone de frente
-  faceOff: 3,             // casi parado, se tumba
+  faceOff: 3,             // por debajo se considera parado
   brakeAt: 36,            // velocidad a la que empieza la peonza final
-  settleSpring: 45,       // fuerza del giro final
-  settleDamp: 5.5,        // cuanto más alto, menos balanceo
+  spinPerUnit: 0.15,      // peonza final: giro por unidad recorrida
   rollResist: 0.05,       // freno al rodar en rampa
-  flatResist: 0.07,       // freno en llano
+  flatResist: 0.12,       // freno en llano
   sandResist: 1.6,        // sobre arena frena este tanto más
   wedgeTime: 1,           // encajado este tiempo sin salir del hueco: se queda quieto
   wedgeRoom: 4,           // tamaño del hueco

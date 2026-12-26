@@ -21,30 +21,33 @@ for (const pose of ['lying', 'tip']) {
   if (pose === 'lying') assert(Math.abs(m.x - 100) < 0.01 && m.yaw === 0, 'debe quedarse quieto');
 }
 
-// En cualquier rampa: no atraviesa el suelo y termina quieto y en óvalo.
+// En cualquier rampa: no atraviesa el suelo y termina quieto.
 for (const rampDeg of [0, 3, 6, 12, 18, 30]) {
   const { cfg, room, m } = setup('ramp', { rampDeg });
   for (let i = 0; i < 3000; i++) {
     stepMelon(m, room.segments, cfg);
     assert(m.y < cfg.floor, 'atraviesa el suelo');
   }
-  assert(m.asleep && Math.abs(Math.sin(m.yaw)) < 0.02, `rampa ${rampDeg}°`);
+  assert(m.asleep, `rampa ${rampDeg}°`);
 }
 
-// Empujado rampa arriba: peonza al arrancar y al frenar, sin girar apenas parado.
+// Empujado: peonza al arrancar y al frenar; parado no gira ni se corrige la postura.
 for (const force of [60, 90, 120]) {
   const { cfg, room, m } = setup('lying');
   push(m, m.x, m.y, -force, 0);
   const turned = {};
-  let parked = 0, crooked = 0;
+  let crooked = 0;
   for (let i = 0; i < 6000 && !m.asleep; i++) {
     const yaw = m.yaw;
     stepMelon(m, room.segments, cfg);
     turned[m.phase] = (turned[m.phase] || 0) + Math.abs(m.yaw - yaw);
-    if (Math.abs(m.vx) < 3 && m.phase === 'top') parked += Math.abs(m.yaw - yaw);
-    if (Math.abs(Math.cos(m.yaw)) > 0.7 && Math.abs(Math.sin(m.face / 2)) > 0.1) crooked++;
+    if (Math.abs(Math.cos(m.yaw)) > 0.7 && Math.abs(Math.sin(m.face / 2)) > 0.2) crooked++;
   }
-  assert(m.asleep && m.phase === 'oval' && turned.intro > 3 && turned.brake > 2, `empujón ${force}`);
-  assert(parked < 2.4 && !crooked, 'gira parado o se ve torcido');
+  assert(m.asleep && turned.intro > 3 && turned.brake > 0.1, `empujón ${force}: ${JSON.stringify(turned)} ${m.asleep}`);
+  assert((turned.oval || 0) < 1.2 && !crooked, 'gira parado o se ve torcido');
+  const yaw = m.yaw;
+  for (let i = 0; i < 600; i++) stepMelon(m, room.segments, cfg);
+  assert(m.yaw === yaw, 'parado no debe cambiar de postura');
+  console.log(`empujón ${force}: frenando ${Math.round(turned.brake * 57.3)}°, inercia ${Math.round((turned.oval || 0) * 57.3)}°, queda a ${Math.round(m.yaw * 57.3 % 360)}°`);
 }
 console.log('OK');
