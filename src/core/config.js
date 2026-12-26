@@ -17,6 +17,9 @@ const CONFIG = {
   wedgeTime: 1,           // encajado este tiempo sin salir del hueco: se queda quieto
   wedgeRoom: 4,           // tamaño del hueco
   grainPush: 0.7,         // empujón de cada grano que golpea al melón
+  waterPush: 0.2,         // empujón de cada gota que cae sobre el melón
+  buoyancy: 1.7,          // flotación: >1 flota; cuanto más, más asoma
+  waterDrag: 3,           // el agua frena
   brush: 3,               // radio del dedo
   rampDeg: 18,
   rampRun: 68,            // ancho horizontal de la rampa

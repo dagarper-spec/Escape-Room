@@ -34,7 +34,7 @@ function makeSprite(a, b, yaw) {
 }
 
 // La arena se pinta en una imagen pequeña reutilizada y se amplía sin suavizar.
-const SAND_COLORS = [null, [222, 184, 90], [234, 197, 96], [246, 214, 128]];
+const SAND_COLORS = [null, [222, 184, 90], [234, 197, 96], [246, 214, 128], [56, 150, 235]];
 let sandCanvas, sandCtx, sandImage;
 function drawSand(ctx, sand) {
   if (!sandCanvas) {
@@ -75,6 +75,16 @@ function drawScene(ctx, room, melon, sprites, cfg, sand) {
   ctx.rotate(melon.angle + melon.face);
   ctx.drawImage(sprite, -melon.a, -melon.b, melon.a * 2, melon.b * 2);
   ctx.restore();
+  // lo sumergido se ve a través del agua
+  if (melon.wet > 0.05) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(melon.x, melon.y, Math.hypot(melon.a * Math.cos(melon.yaw), melon.b * Math.sin(melon.yaw)), melon.b, melon.angle, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(56,150,235,.45)';
+    ctx.fillRect(0, melon.surface, cfg.width, cfg.height);
+    ctx.restore();
+  }
   // brillo fijo, siempre arriba a la izquierda
   ctx.fillStyle = 'rgba(187,247,208,.55)';
   ctx.fillRect(melon.x - 3.5, melon.y - melon.b * 0.65, 2.5, 1);

@@ -7,6 +7,7 @@ function createMelon(x, y, angle, cfg) {
     face: 0,  // rodadura vista de frente
     phase: 'oval', // oval (parado) → intro → face → brake → oval
     target: 0, dir: 1, yawSpeed: 0, brakeSpeed: 0,
+    wet: 0, surface: 1e9, restWet: 0, // parte sumergida y altura del agua
     pinned: false, pinTime: 0, pinX: x, pinY: y, pinSand: 0, sawLeft: false, sawRight: false, shake: 0, // encajado
     slowTime: 0, stuckTime: 0, stuckX: x, stuckY: y,
     invMass: 1, invI: 4 / (a * a + b * b),
@@ -103,7 +104,7 @@ function animate(m, cfg) {
   const flat = Math.abs(Math.sin(m.angle)) * 2 / 3 <= cfg.rollResist;
   if (speed > 1 && m.phase !== 'oval') m.dir = Math.sign(v);
 
-  if (m.phase === 'oval' && speed > cfg.faceOn && !isWedged(m)) { // entre dos apoyos no hace peonza
+  if (m.phase === 'oval' && speed > cfg.faceOn && !isWedged(m) && m.wet < 0.3) { // entre dos apoyos no hace peonza
     m.dir = Math.sign(v);
     m.phase = 'intro';
     m.target = introTurn(m);
@@ -115,7 +116,7 @@ function animate(m, cfg) {
     trimFace(m);
   } else if (m.phase === 'brake' && speed > m.brakeSpeed + 5) {
     m.phase = 'face'; // lo han vuelto a lanzar
-  } else if (m.phase !== 'oval' && stopping) {
+  } else if (m.phase !== 'oval' && (stopping || m.wet > 0.3)) {
     m.phase = 'oval'; // parado: conserva la postura que lleve
   }
 
@@ -185,6 +186,7 @@ function wake(m) {
 // Encajado: en un rato no sale de un hueco pequeño y le han frenado los dos lados
 // (no hace falta que a la vez: al temblar da saltitos de uno a otro).
 function checkWedge(m, sand, cfg) {
+  if (m.wet > 0.3) return; // flotando no está encajado
   if (Math.hypot(m.x - m.pinX, m.y - m.pinY) > cfg.wedgeRoom) {
     m.pinX = m.x; m.pinY = m.y; m.pinTime = 0; m.sawLeft = m.sawRight = false;
     return;
@@ -200,6 +202,7 @@ function checkWedge(m, sand, cfg) {
   // solo se planta tocando suelo, para no quedarse flotando a media sacudida
   if (m.pinTime < cfg.wedgeTime || !m.sawLeft || !m.sawRight || !ground) return;
   m.pinned = m.asleep = true;
+  m.restWet = sand ? sand.water(m, halfLength(m)) : 0;
   m.vx = m.vy = m.w = m.yawSpeed = 0;
   m.phase = 'oval';
   m.pinSand = sand ? sand.around(m, halfLength(m)) : 0;
@@ -225,6 +228,20 @@ function isBalanced(m) {
   return height * height < m.a * m.b; // de punta es inestable; tumbado, estable
 }
 
+// El agua: empuja hacia arriba según lo sumergido, frena y lo deja flotar tumbado.
+function float(m, sand, cfg) {
+  const under = sand.water(m, halfLength(m)), dt = cfg.step;
+  m.wet += (under - m.wet) * Math.min(1, 40 * dt); // suavizado corto: con más retraso, rebota solo
+  if (m.wet < 0.02) return;
+  m.vy -= cfg.gravity * cfg.buoyancy * m.wet * dt;
+  const drag = Math.max(0, 1 - cfg.waterDrag * m.wet * dt);
+  m.vx *= drag;
+  m.vy *= Math.max(0, 1 - cfg.waterDrag * 3 * m.wet * dt); // al subir y bajar frena más
+  if (!m.count) { // sin apoyo, gira despacio hasta quedar horizontal
+    m.w += (-Math.sin(2 * m.angle) * 6 - m.w * 4) * m.wet * dt;
+  }
+}
+
 // Todo lo que toca ahora: la sala y, si la hay, la arena asentada.
 function touch(m, segments, sand) {
   findContacts(m, segments);
@@ -233,17 +250,22 @@ function touch(m, segments, sand) {
 
 // Un paso fijo: gravedad, choques, rodadura, avance y reposo.
 function stepMelon(m, segments, cfg, sand) {
+  if (sand && (m.asleep || m.pinned)) { // si cambia el nivel del agua, despierta
+    const under = sand.water(m, halfLength(m));
+    if (Math.abs(under - m.restWet) > 0.08) { m.wet = m.restWet; wake(m); }
+  }
   if (m.pinned && holdMelon(m, sand, cfg)) return;
   if (m.asleep) {
     if (!sand) return;
     // dormido: solo despierta si le quitan el apoyo (o lo golpean, ver push)
     touch(m, segments, sand);
-    if (isBalanced(m)) return;
+    if (isBalanced(m) || m.restWet > 0.3) return;
     wake(m);
   }
   const dt = cfg.step;
   m.vy += cfg.gravity * dt;
   touch(m, segments, sand);
+  if (sand) float(m, sand, cfg);
 
   for (let i = 0; i < m.count; i++) {
     const k = m.contacts[i], vn = speedAt(m, k, k.nx, k.ny);
@@ -279,9 +301,12 @@ function stepMelon(m, segments, cfg, sand) {
   if (m.pinned) return;
 
   // Reposo: tras medio segundo casi sin moverse, se queda clavado.
-  const slow = m.phase === 'oval' && Math.abs(m.yawSpeed) < 0.1 && isBalanced(m) &&
+  const slow = m.phase === 'oval' && Math.abs(m.yawSpeed) < 0.1 && (isBalanced(m) || m.wet > 0.3) &&
     Math.hypot(m.vx, m.vy) < 1.5 && Math.abs(m.w) < 0.12;
   m.still = slow ? m.still + dt : 0;
-  if (m.still > 0.5) { m.asleep = true; m.vx = m.vy = m.w = 0; }
+  if (m.still > 0.5) {
+    m.asleep = true; m.vx = m.vy = m.w = 0;
+    m.restWet = sand ? sand.water(m, halfLength(m)) : 0;
+  }
 }
 if (typeof module !== 'undefined') module.exports = { createMelon, stepMelon, push, wake, findContacts, halfLength };

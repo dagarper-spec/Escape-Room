@@ -26,7 +26,7 @@ function bindControls(canvas, app) {
     start = null;
   });
 
-  const tools = ['sand', 'erase', 'push'];
+  const tools = ['sand', 'water', 'erase', 'push'];
   const paint = () => tools.forEach(t => $('tool-' + t).setAttribute('aria-pressed', app.tool === t));
   tools.forEach(t => $('tool-' + t).onclick = () => { app.tool = t; paint(); });
   paint();

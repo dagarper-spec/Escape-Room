@@ -1,8 +1,11 @@
-// Arena: una celda por unidad del mundo, con las reglas de Noita (abajo y, si no, en diagonal).
+// Arena y agua: una celda por unidad del mundo, con las reglas de Noita.
+// Arena: abajo y, si no, en diagonal. Agua: igual y, si no puede, a los lados hasta nivelarse.
+const WATER = 4; // 1..3 son tonos de arena
+const isSand = c => c > 0 && c < WATER;
 // Memoria reservada una sola vez: no se crean granos como objetos.
 function createSand(cfg) {
   const W = cfg.width, H = cfg.height, N = W * H;
-  const cells = new Uint8Array(N);    // 0 vacío, 1..3 arena (el número es el tono)
+  const cells = new Uint8Array(N);    // 0 vacío, 1..3 arena (tono), 4 agua
   const solid = new Uint8Array(N);    // terreno fijo de la sala
   const moving = new Uint8Array(N);   // grano en movimiento: puede empujar
   const anchored = new Uint8Array(N); // apoyado en el suelo: puede sostener al melón
@@ -35,13 +38,18 @@ function createSand(cfg) {
 
   const free = i => !cells[i] && !solid[i];
 
-  function move(from, to) {
+  const flow = new Int8Array(N); // hacia dónde venía corriendo cada gota
+
+  function move(from, to, kind = 1) {
     cells[to] = cells[from]; cells[from] = 0;
-    moving[to] = 1; moving[from] = 0; anchored[from] = 0; anchored[to] = 0; done[to] = 1;
+    moving[to] = kind; moving[from] = 0; anchored[from] = 0; anchored[to] = 0; done[to] = 1;
   }
 
   // De abajo arriba para que las columnas caigan juntas. hit(nx, ny) avisa de un golpe al melón.
+  let surface = H; // altura del agua junto al melón
+
   function step(m, half, hit) {
+    surface = m.wet > 0.02 ? m.surface : H;
     place(m, half);
     done.fill(0);
     for (let y = H - 2; y >= 0; y--) {
@@ -49,18 +57,22 @@ function createSand(cfg) {
       for (let n = 0; n < W; n++) {
         const x = leftFirst ? n : W - 1 - n, i = y * W + x;
         if (!cells[i] || done[i]) continue;
+        if (cells[i] === WATER) { stepWater(i, x, y, hit); continue; }
         const side = Math.random() < 0.5 ? 1 : -1;
         let moved = false;
         for (let t = 0; t < 3 && !moved; t++) {
           const dx = t === 0 ? 0 : t === 1 ? side : -side;
           const to = i + W + dx;
-          if (!free(to)) continue;
+          const sinks = cells[to] === WATER; // la arena pesa más que el agua
+          if (!free(to) && !sinks) continue;
+          if (sinks && Math.random() < 0.5) continue; // y se hunde despacio
           const d = distance(x + dx + 0.5, y + 1.5);
           if (d < body.r) { // el melón está en medio
             if (moving[i] && d > 0.01) { hit((body.px - x - 0.5) / d, (body.py - y - 0.5) / d); moving[i] = 0; }
             continue;
           }
-          move(i, to); moved = true;
+          if (sinks) swap(i, to); else move(i, to);
+          moved = true;
         }
         if (moved) continue;
         moving[i] = 0;
@@ -70,6 +82,69 @@ function createSand(cfg) {
     }
   }
 
+  function swap(from, to) {
+    const grain = cells[from];
+    cells[from] = WATER; cells[to] = grain;
+    moving[to] = 1; moving[from] = 0; anchored[from] = 0; anchored[to] = 0; done[to] = done[from] = 1;
+  }
+
+  // Gota: cae (abajo o en diagonal) y, si no puede, corre hasta 3 celdas de lado.
+  function stepWater(i, x, y, hit) {
+    anchored[i] = 0;
+    const side = flow[i] || (Math.random() < 0.5 ? 1 : -1);
+    for (let t = 0; t < 3; t++) {
+      const dx = t === 0 ? 0 : t === 1 ? side : -side, to = i + W + dx;
+      if (!free(to)) continue;
+      const d = distance(x + dx + 0.5, y + 1.5);
+      // bajo la superficie el agua puede quedar "detrás" del melón: así no la bombea
+      if (d < body.r && y + 1 < surface - 1 && distance(x + 0.5, y + 0.5) >= body.r) {
+        if (moving[i] === 2 && d > 0.01) { hit((body.px - x - 0.5) / d, (body.py - y - 0.5) / d, true); moving[i] = 0; }
+        continue;
+      }
+      move(i, to, 2); flow[to] = side;
+      return;
+    }
+    for (let t = 0; t < 2; t++) {
+      const dir = t === 0 ? side : -side;
+      let to = i;
+      for (let s = 1; s <= 3; s++) {
+        const next = i + dir * s;
+        if (!free(next) || (y < surface - 1 && distance(x + dir * s + 0.5, y + 0.5) < body.r &&
+          distance(x + 0.5, y + 0.5) >= body.r)) break;
+        to = next;
+        if (free(next + W)) break; // hay hueco debajo: caerá ahí
+      }
+      if (to !== i) { move(i, to); flow[to] = dir; return; }
+    }
+    moving[i] = 0; flow[i] = 0;
+  }
+
+  // Cuánto del melón está bajo el agua (0 a 1), mirando la superficie a sus lados.
+  function water(m, half) {
+    const top = Math.max(0, Math.floor(m.y - m.b - 6)), bottom = Math.min(H - 1, Math.ceil(m.y + m.b + 1));
+    let sum = 0, found = 0, left = 0, right = 0;
+    for (let side = -1; side <= 1; side += 2) {
+      for (let k = 1; k <= 4; k++) {
+        const x = Math.round(m.x + side * (half + k) - 0.5);
+        if (x < 0 || x >= W) continue;
+        for (let y = top; y <= bottom; y++) {
+          const i = y * W + x;
+          if (solid[i] || isSand(cells[i])) break;
+          if (cells[i] === WATER && !free(i + W)) { // una gota suelta en el aire no cuenta
+            sum += y; found++;
+            if (side < 0) left++; else right++;
+            break;
+          }
+        }
+      }
+    }
+    if (!found) { m.surface = H; return 0; }
+    m.surface = sum / found;
+    const depth = Math.max(-1, Math.min(1, (m.y - m.surface) / m.b)); // -1 fuera, 1 cubierto
+    const under = 0.5 + (Math.asin(depth) + depth * Math.sqrt(1 - depth * depth)) / Math.PI;
+    return under * (left && right ? 1 : 0.6);
+  }
+
   // El melón aparta la arena que queda dentro de él (no se pierde ningún grano).
   function displace(m, half) {
     place(m, half);
@@ -77,7 +152,7 @@ function createSand(cfg) {
     for (let y = Math.max(1, Math.floor(m.y - reach)); y <= Math.min(H - 2, m.y + reach); y++) {
       for (let x = Math.max(1, Math.floor(m.x - reach)); x <= Math.min(W - 2, m.x + reach); x++) {
         const i = y * W + x;
-        if (!cells[i]) continue;
+        if (!isSand(cells[i])) continue;
         const d = distance(x + 0.5, y + 0.5);
         if (d > body.r - 0.8) continue;
         const nx = d > 0.01 ? (x + 0.5 - body.px) / d : 0, ny = d > 0.01 ? (y + 0.5 - body.py) / d : -1;
@@ -91,6 +166,7 @@ function createSand(cfg) {
       const tx = Math.round(x + nx * s), ty = Math.round(y + ny * s);
       if (tx < 0 || tx >= W || ty < 0 || ty >= H) return false;
       const to = ty * W + tx;
+      if (solid[to]) return false; // no atraviesa paredes
       if (free(to) && distance(tx + 0.5, ty + 0.5) >= body.r) { move(i, to); return true; }
     }
     return false;
@@ -126,20 +202,20 @@ function createSand(cfg) {
     let n = 0;
     for (let y = Math.max(0, Math.floor(m.y - reach)); y <= Math.min(H - 1, m.y + reach); y++) {
       for (let x = Math.max(0, Math.floor(m.x - reach)); x <= Math.min(W - 1, m.x + reach); x++) {
-        if (cells[y * W + x] && distance(x + 0.5, y + 0.5) < body.r + 1.5) n++;
+        if (isSand(cells[y * W + x]) && distance(x + 0.5, y + 0.5) < body.r + 1.5) n++;
       }
     }
     return n;
   }
 
-  function paint(px, py, radius, m, half) {
+  function paint(px, py, radius, m, half, type = 'sand') {
     place(m, half);
     for (let y = Math.floor(py - radius); y <= py + radius; y++) {
       for (let x = Math.floor(px - radius); x <= px + radius; x++) {
         if (x < 0 || x >= W || y < 0 || y >= H || Math.hypot(x + 0.5 - px, y + 0.5 - py) > radius) continue;
         const i = y * W + x;
-        if (!free(i) || Math.random() > 0.12 || distance(x + 0.5, y + 0.5) < body.r) continue;
-        cells[i] = 1 + (Math.random() * 3 | 0); moving[i] = 1; anchored[i] = 0;
+        if (!free(i) || Math.random() > (type === 'water' ? 0.25 : 0.12) || distance(x + 0.5, y + 0.5) < body.r) continue;
+        cells[i] = type === 'water' ? WATER : 1 + (Math.random() * 3 | 0); moving[i] = 1; flow[i] = 0; anchored[i] = 0;
       }
     }
   }
@@ -153,6 +229,6 @@ function createSand(cfg) {
     }
   }
 
-  return { W, H, cells, reset, step, displace, contacts, around, paint, erase };
+  return { W, H, cells, reset, step, displace, contacts, around, water, paint, erase };
 }
 if (typeof module !== 'undefined') module.exports = { createSand };

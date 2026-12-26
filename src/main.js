@@ -30,15 +30,16 @@
   // Lógica de un paso: dedo, arena y melón.
   function update() {
     const m = app.melon, p = app.pointer;
-    if (p && app.tool === 'sand') sand.paint(p.x, p.y, CONFIG.brush, m, halfLength(m));
+    if (p && (app.tool === 'sand' || app.tool === 'water')) sand.paint(p.x, p.y, CONFIG.brush, m, halfLength(m), app.tool);
     if (p && app.tool === 'erase') sand.erase(p.x, p.y, CONFIG.brush + 1);
     sand.step(m, halfLength(m), hit);
     stepMelon(m, app.room.segments, CONFIG, sand);
     sand.displace(m, halfLength(m));
   }
   // Un grano en movimiento golpea al melón; desde arriba apenas empuja de lado.
-  function hit(nx, ny) {
-    push(app.melon, app.melon.x, app.melon.y, nx * CONFIG.grainPush, ny * CONFIG.grainPush * 0.5);
+  function hit(nx, ny, isWater) {
+    const force = isWater ? CONFIG.waterPush : CONFIG.grainPush;
+    push(app.melon, app.melon.x, app.melon.y, nx * force, ny * force * 0.5);
   }
 
   let last = null, acc = 0;

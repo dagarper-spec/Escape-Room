@@ -10,6 +10,8 @@ El juego se construye desde cero, poco a poco. `prototype/` es solo una cantera 
 
 - Frena más en llano que en rampa, y más sobre arena que sobre piedra. Encajado, se queda como caiga. Al pararse conserva la postura en la que acabe el giro: no se le fuerza a quedar en óvalo.
 
+- En el agua flota tumbado y el agua lo frena. Solo el agua que cae lo empuja, y poco.
+
 ## Los elementos (idea tomada de Noita)
 Cada celda es un material con reglas cortas. Se calcula de abajo arriba.
 
@@ -27,6 +29,6 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 
 ## Plan
 1. Melón solo en una sala con rampa: que ruede y repose bien. **Hecho**: forma 1,40, modo mixto (los demás en `archivo/movimientos/`).
-2. Arena. **(en pruebas)** Cae y se apila; el melón se apoya en la que está asentada y los granos en movimiento lo empujan.
-3. Agua, fuego y vapor, de uno en uno.
+2. Arena. **Hecho.** Cae y se apila; el melón se apoya en la que está asentada y los granos en movimiento lo empujan.
+3. Agua **(en pruebas)**, fuego y vapor, de uno en uno.
 4. Niveles y gráficos finales.
