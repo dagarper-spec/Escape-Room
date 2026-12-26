@@ -25,6 +25,6 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 
 ## Plan
 1. Melón solo en una sala con rampa: que ruede y repose bien. **Hecho**: forma 1,40, modo mixto (los demás en `archivo/movimientos/`).
-2. Arena. **(siguiente)**
+2. Arena. **(en pruebas)** Cae y se apila; el melón se apoya en la que está asentada y los granos en movimiento lo empujan.
 3. Agua, fuego y vapor, de uno en uno.
 4. Niveles y gráficos finales.

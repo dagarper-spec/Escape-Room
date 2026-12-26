@@ -10,14 +10,16 @@
 <main>
 <h1>Sala del melón <span id="state"></span></h1>
 <canvas id="game"></canvas>
+<div class="buttons"><button id="tool-sand">⏳ Arena</button><button id="tool-erase">Borrar</button><button id="tool-push">Empujar</button></div>
 <div class="buttons"><button id="on-ramp">Soltar en rampa</button><button id="lying">Tumbado</button><button id="tip">De punta</button></div>
 <label>Rampa <input id="ramp" type="range" min="0" max="30" step="1"><span id="ramp-v"></span></label>
 <label>Forma <input id="ratio" type="range" min="1.05" max="1.6" step="0.05"><span id="ratio-v"></span></label>
 <label>Rozamiento <input id="friction" type="range" min="0.05" max="1" step="0.05"><span id="friction-v"></span></label>
-<p>Toca junto al melón o arrastra desde él para empujarlo. Es solo para probar: en el juego lo moverán los elementos.</p>
+<p>Dibuja arena con el dedo. Al cambiar la posición del melón o la rampa, la arena se borra.</p>
 </main>
 <script src="src/core/config.js"></script>
 <script src="src/world/room.js"></script>
+<script src="src/world/sand.js"></script>
 <script src="src/physics/melon.js"></script>
 <script src="src/render/render.js"></script>
 <script src="src/input/controls.js"></script>

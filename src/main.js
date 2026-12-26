@@ -5,11 +5,13 @@
   canvas.width = CONFIG.width * SCALE;
   canvas.height = CONFIG.height * SCALE;
 
+  const sand = createSand(CONFIG);
   const app = {
-    pose: 'ramp',
+    pose: 'ramp', sand, tool: 'sand', pointer: null,
     reset(pose) {
       app.pose = pose;
       app.room = buildRoom(CONFIG);
+      sand.reset(app.room);
       const a = CONFIG.melonSize, b = a / CONFIG.ratio;
       const F = CONFIG.floor;
       let x = 100, y = F - b - 0.01, angle = 0;
@@ -25,12 +27,26 @@
   app.reset('ramp');
   bindControls(canvas, app);
 
+  // Lógica de un paso: dedo, arena y melón.
+  function update() {
+    const m = app.melon, p = app.pointer;
+    if (p && app.tool === 'sand') sand.paint(p.x, p.y, CONFIG.brush, m, halfLength(m));
+    if (p && app.tool === 'erase') sand.erase(p.x, p.y, CONFIG.brush + 1);
+    sand.step(m, halfLength(m), hit);
+    stepMelon(m, app.room.segments, CONFIG, sand);
+    sand.displace(m, halfLength(m));
+  }
+  // Un grano en movimiento golpea al melón; desde arriba apenas empuja de lado.
+  function hit(nx, ny) {
+    push(app.melon, app.melon.x, app.melon.y, nx * CONFIG.grainPush, ny * CONFIG.grainPush * 0.5);
+  }
+
   let last = null, acc = 0;
   function loop(now) {
     if (last !== null) acc += Math.min(0.1, (now - last) / 1000);
     last = now;
-    for (; acc >= CONFIG.step; acc -= CONFIG.step) stepMelon(app.melon, app.room.segments, CONFIG);
-    drawScene(ctx, app.room, app.melon, app.sprites, CONFIG);
+    for (; acc >= CONFIG.step; acc -= CONFIG.step) update();
+    drawScene(ctx, app.room, app.melon, app.sprites, CONFIG, sand);
     state.textContent = app.melon.asleep ? 'En reposo' : 'Moviéndose';
     requestAnimationFrame(loop);
   }

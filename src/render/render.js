@@ -33,7 +33,27 @@ function makeSprite(a, b, yaw) {
   return cv;
 }
 
-function drawScene(ctx, room, melon, sprites, cfg) {
+// La arena se pinta en una imagen pequeña reutilizada y se amplía sin suavizar.
+const SAND_COLORS = [null, [222, 184, 90], [234, 197, 96], [246, 214, 128]];
+let sandCanvas, sandCtx, sandImage;
+function drawSand(ctx, sand) {
+  if (!sandCanvas) {
+    sandCanvas = document.createElement('canvas');
+    sandCanvas.width = sand.W; sandCanvas.height = sand.H;
+    sandCtx = sandCanvas.getContext('2d');
+    sandImage = sandCtx.createImageData(sand.W, sand.H);
+  }
+  const d = sandImage.data;
+  for (let i = 0; i < sand.cells.length; i++) {
+    const c = SAND_COLORS[sand.cells[i]], p = i * 4;
+    if (c) { d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; }
+    d[p + 3] = c ? 255 : 0;
+  }
+  sandCtx.putImageData(sandImage, 0, 0);
+  ctx.drawImage(sandCanvas, 0, 0);
+}
+
+function drawScene(ctx, room, melon, sprites, cfg, sand) {
   const { width: W, height: H, floor: F, wall: w } = cfg;
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -47,6 +67,7 @@ function drawScene(ctx, room, melon, sprites, cfg) {
     ctx.moveTo(w, room.rampTop); ctx.lineTo(w + cfg.rampRun, F); ctx.lineTo(w, F);
     ctx.fill();
   }
+  drawSand(ctx, sand);
   const turn = melon.yaw / (Math.PI * 2);
   const sprite = sprites[Math.round((turn - Math.floor(turn)) * FRAMES) % FRAMES];
   ctx.save();

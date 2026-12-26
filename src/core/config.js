@@ -13,6 +13,8 @@ const CONFIG = {
   settleSpring: 45,       // fuerza del giro final
   settleDamp: 5.5,        // cuanto más alto, menos balanceo
   rollResist: 0.05,       // freno al rodar
+  grainPush: 0.7,         // empujón de cada grano que golpea al melón
+  brush: 3,               // radio del dedo
   rampDeg: 18,
   rampRun: 68,            // ancho horizontal de la rampa
 };

@@ -42,7 +42,7 @@ function findContacts(m, segments) {
 // Al rodar solo aceleran dos tercios de la gravedad de la cuesta.
 function roll(m, cfg) {
   let nx = 0, ny = 0;
-  for (let i = 0; i < m.count; i++) { nx += m.contacts[i].nx; ny += m.contacts[i].ny; }
+  for (let i = 0; i < m.count; i++) if (m.contacts[i].ny < -0.5) { nx += m.contacts[i].nx; ny += m.contacts[i].ny; }
   const len = Math.hypot(nx, ny);
   if (!len) return;
   nx /= len; ny /= len;
@@ -99,10 +99,10 @@ function animate(m, cfg) {
   } else if (m.phase === 'brake' && speed > m.brakeSpeed + 5) {
     m.phase = 'face'; // lo han vuelto a lanzar
   } else if (!still && stopping) {
-    if (m.phase !== 'brake') {
-      m.target = Math.round((m.yaw + m.dir * Math.PI / 2) / Math.PI) * Math.PI;
-      trimFace(m);
-    }
+    if (m.phase !== 'brake') m.target = Math.round((m.yaw + m.dir * Math.PI / 2) / Math.PI) * Math.PI;
+    // si se frenó de golpe (p. ej. contra la pared), se tumba hacia el perfil más cercano
+    else if (Math.abs(m.target - m.yaw) > Math.PI / 2) m.target = Math.round(m.yaw / Math.PI) * Math.PI;
+    trimFace(m);
     m.phase = 'top';
     m.yawSpeed = 0;
   }
@@ -141,7 +141,7 @@ function animate(m, cfg) {
 // Casi de frente apenas hay apoyo que lo alinee: sigue la pendiente.
 function alignToGround(m) {
   let nx = 0, ny = 0;
-  for (let i = 0; i < m.count; i++) { nx += m.contacts[i].nx; ny += m.contacts[i].ny; }
+  for (let i = 0; i < m.count; i++) if (m.contacts[i].ny < -0.5) { nx += m.contacts[i].nx; ny += m.contacts[i].ny; }
   if (!nx && !ny) return;
   const diff = 2 * (Math.atan2(nx, -ny) - m.angle);
   m.w = Math.atan2(Math.sin(diff), Math.cos(diff)) / 2 * 10;
@@ -184,12 +184,24 @@ function isBalanced(m) {
   return height * height < m.a * m.b; // de punta es inestable; tumbado, estable
 }
 
+// Todo lo que toca ahora: la sala y, si la hay, la arena asentada.
+function touch(m, segments, sand) {
+  findContacts(m, segments);
+  if (sand) sand.contacts(m, halfLength(m));
+}
+
 // Un paso fijo: gravedad, choques, rodadura, avance y reposo.
-function stepMelon(m, segments, cfg) {
-  if (m.asleep) return;
+function stepMelon(m, segments, cfg, sand) {
+  if (m.asleep) {
+    if (!sand) return;
+    // dormido: solo despierta si le quitan el apoyo (o lo golpean, ver push)
+    touch(m, segments, sand);
+    if (isBalanced(m)) return;
+    wake(m);
+  }
   const dt = cfg.step;
   m.vy += cfg.gravity * dt;
-  findContacts(m, segments);
+  touch(m, segments, sand);
 
   for (let i = 0; i < m.count; i++) {
     const k = m.contacts[i], vn = speedAt(m, k, k.nx, k.ny);
@@ -228,4 +240,4 @@ function stepMelon(m, segments, cfg) {
   m.still = slow ? m.still + dt : 0;
   if (m.still > 0.5) { m.asleep = true; m.vx = m.vy = m.w = 0; }
 }
-if (typeof module !== 'undefined') module.exports = { createMelon, stepMelon, push, wake, findContacts };
+if (typeof module !== 'undefined') module.exports = { createMelon, stepMelon, push, wake, findContacts, halfLength };

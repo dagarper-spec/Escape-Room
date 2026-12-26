@@ -8,10 +8,10 @@ Puzle de físicas con arena, agua y fuego. Se construye poco a poco desde cero: 
 |---|---|
 | `docs/` | Reglas y plan |
 | `src/core/` | Ajustes |
-| `src/world/` | La sala |
+| `src/world/` | La sala y la arena |
 | `src/physics/` | El melón |
 | `src/render/` | Dibujo |
 | `src/input/` | Controles de prueba |
-| `tests/` | `node tests/melon.test.js` |
+| `tests/` | `node tests/melon.test.js` y `node tests/sand.test.js` |
 | `archivo/movimientos/` | Modos de movimiento guardados |
 | `prototype/` | Prototipo original, solo de referencia |
