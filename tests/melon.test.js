@@ -41,4 +41,14 @@ for (const deg of [0, 3, 6, 12, 18, 30]) {
   assert(Math.abs(r.turn) < Math.PI / 2, 'de lado: no debe voltear');
   console.log(`de lado ${deg}°: x=${r.m.x.toFixed(1)} inclinación final=${(r.m.angle * 180 / Math.PI).toFixed(1)}°`);
 }
+// Girando: se ve de frente al rodar, y siempre termina quieto y en óvalo.
+const spin = { mode: 'spin' };
+const calm = run('lying', spin);
+assert(calm.m.asleep && Math.abs(calm.dx) < 0.01 && calm.m.yaw === 0, 'girando: tumbado debe quedarse quieto');
+for (const deg of [0, 3, 6, 12, 18, 30]) {
+  const r = run('ramp', { ...spin, rampDeg: deg }, 25);
+  assert(r.low < CFG.floor && r.m.asleep, 'girando: atraviesa o no reposa');
+  assert(Math.abs(Math.sin(r.m.yaw)) < 0.02, 'girando: debe acabar en óvalo');
+  console.log(`girando ${deg}°: x=${r.m.x.toFixed(1)} medias vueltas=${Math.round(r.m.yaw / Math.PI)}`);
+}
 console.log('OK');

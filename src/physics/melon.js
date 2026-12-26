@@ -3,7 +3,8 @@ function createMelon(x, y, angle, cfg) {
   const a = cfg.melonSize, b = a / cfg.ratio;
   return {
     x, y, angle, vx: 0, vy: 0, w: 0, a, b,
-    side: cfg.mode === 'side', roll: 0, // roll: giro sobre el eje largo
+    side: cfg.mode !== 'tumble', roll: 0, // roll: giro sobre el eje largo
+    spin: cfg.mode === 'spin', yaw: 0,    // yaw: giro hacia el espectador (0 = de perfil)
     invMass: 1, invI: 4 / (a * a + b * b),
     still: 0, asleep: false,
     // contactos reservados de antemano (sin crear objetos en cada paso)
@@ -37,10 +38,15 @@ function findContacts(m, segments) {
   }
 }
 
-// De lado: dos círculos a lo largo del eje, para que se tumbe siguiendo el suelo.
+// Medio largo visible: al girar hacia el espectador el óvalo se acorta.
+function halfLength(m) {
+  return m.spin ? Math.hypot(m.a * Math.cos(m.yaw), m.b * Math.sin(m.yaw)) : m.a;
+}
+
+// De lado y girando: dos círculos a lo largo del eje, para que se tumbe siguiendo el suelo.
 function findSideContacts(m, segments) {
   m.count = 0;
-  const off = m.a - m.b, ax = Math.cos(m.angle) * off, ay = Math.sin(m.angle) * off;
+  const off = halfLength(m) - m.b, ax = Math.cos(m.angle) * off, ay = Math.sin(m.angle) * off;
   for (const g of segments) {
     for (let end = -1; end <= 1; end += 2) {
       if (m.count === m.contacts.length) return;
@@ -70,6 +76,23 @@ function rollSideways(m, cfg) {
   v -= Math.sign(v) * Math.min(Math.abs(v), cfg.rollResist * cfg.gravity * dt);
   const d = v - (m.vx * tx + m.vy * ty);
   m.vx += tx * d; m.vy += ty * d;
+}
+
+// Girando: el melón rota según avanza y, al frenar, su peso lo vuelve a tumbar en óvalo.
+function spinMelon(m, cfg) {
+  const tx = Math.cos(m.angle), ty = Math.sin(m.angle);
+  const v = m.vx * tx + m.vy * ty;
+  if (Math.abs(v) > 6) m.yaw += v / cfg.spinRadius * cfg.step;
+  else {
+    const rest = Math.round(m.yaw / Math.PI) * Math.PI, max = 4 * cfg.step;
+    m.yaw += Math.max(-max, Math.min(max, rest - m.yaw));
+  }
+  // casi de frente apenas hay apoyo que lo alinee: sigue la pendiente
+  let nx = 0, ny = 0;
+  for (let i = 0; i < m.count; i++) { nx += m.contacts[i].nx; ny += m.contacts[i].ny; }
+  if (!nx && !ny) return;
+  const diff = 2 * (Math.atan2(nx, -ny) - m.angle);
+  m.w = Math.atan2(Math.sin(diff), Math.cos(diff)) / 2 * 10;
 }
 
 function applyImpulse(m, k, ix, iy) {
@@ -139,7 +162,8 @@ function stepMelon(m, segments, cfg) {
 
   if (m.side) {
     rollSideways(m, cfg);
-    m.roll += (m.vx * Math.cos(m.angle) + m.vy * Math.sin(m.angle)) / m.b * dt;
+    if (m.spin) spinMelon(m, cfg);
+    else m.roll += (m.vx * Math.cos(m.angle) + m.vy * Math.sin(m.angle)) / m.b * dt;
   }
 
   m.x += m.vx * dt;
@@ -160,7 +184,8 @@ function stepMelon(m, segments, cfg) {
   }
 
   // Reposo: tras medio segundo casi sin moverse, se queda clavado.
-  const slow = isBalanced(m) && Math.hypot(m.vx, m.vy) < 1.5 && Math.abs(m.w) < 0.12;
+  const oval = !m.spin || Math.abs(Math.sin(m.yaw)) < 0.01;
+  const slow = oval && isBalanced(m) && Math.hypot(m.vx, m.vy) < 1.5 && Math.abs(m.w) < 0.12;
   m.still = slow ? m.still + dt : 0;
   if (m.still > 0.5) { m.asleep = true; m.vx = m.vy = m.w = 0; }
 }

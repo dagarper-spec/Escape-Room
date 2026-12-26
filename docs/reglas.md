@@ -24,7 +24,7 @@ Los bloques activos de 64×64 se dejan para cuando el mapa crezca.
 Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondos por área.
 
 ## Plan
-1. Melón solo en una sala con rampa: que ruede y repose bien. **(en curso)** Forma 1,40 y rozamiento 0,70; comparando «de lado» y «tumbos».
+1. Melón solo en una sala con rampa: que ruede y repose bien. **(en curso)** Forma 1,40 y rozamiento 0,70; comparando «girando», «de lado» y «tumbos».
 2. Arena.
 3. Agua, fuego y vapor, de uno en uno.
 4. Niveles y gráficos finales.

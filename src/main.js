@@ -19,7 +19,7 @@
         y = app.room.rampTop - a - 2;
       }
       app.melon = createMelon(x, y, angle, CONFIG);
-      app.sprites = makeSprites(app.melon.a, app.melon.b);
+      app.sprites = (app.melon.spin ? makeSpinSprites : makeSprites)(app.melon.a, app.melon.b);
     },
   };
   app.reset('ramp');
