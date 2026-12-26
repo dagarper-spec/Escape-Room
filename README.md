@@ -1,0 +1,16 @@
+# Melon Escape 🍉
+
+Puzle de físicas con arena, agua y fuego. Se construye poco a poco desde cero: ver [las reglas](docs/reglas.md).
+
+**Ahora:** paso 1, la sala de pruebas del melón. Abre `index.html` en el navegador.
+
+| Carpeta | Contenido |
+|---|---|
+| `docs/` | Reglas y plan |
+| `src/core/` | Ajustes |
+| `src/world/` | La sala |
+| `src/physics/` | El melón |
+| `src/render/` | Dibujo |
+| `src/input/` | Controles de prueba |
+| `tests/` | `node tests/melon.test.js` |
+| `prototype/` | Prototipo original, solo de referencia |

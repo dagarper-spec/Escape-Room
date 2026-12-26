@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Melon Escape</title>
+<meta name="claude:search" content="Puzle de físicas tipo falling sand. Dibujas arena, agua y chispas para guiar un melón rodante hasta la salida EXIT. Tres niveles, estilo pixel oscuro, para móvil y escritorio.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%}
+body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{padding:8px 12px;background:#0f172a;border-bottom:1px solid #1e293b;flex-shrink:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.title{font-weight:700;font-size:16px}
+.badge{background:#134e4a;color:#5eead4;font-size:11px;padding:2px 8px;border-radius:99px;margin-left:6px}
+.btns{display:flex;gap:4px}
+.b{width:30px;height:30px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-weight:700;cursor:pointer}
+.b.on{background:#0f766e;border-color:#2dd4bf;color:#fff}
+.b.wide{width:auto;padding:0 10px;font-size:13px}
+#desc,#hint,#toast{display:none!important}
+#menu{position:absolute;inset:0;display:none;background:rgba(2,6,23,.94);z-index:6;overflow:auto;padding:14px}
+#menu.show{display:block}#menu h3{margin:0 0 10px;color:#5eead4;display:flex;justify-content:space-between;align-items:center}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.area{grid-column:1/-1;flex-direction:row!important;justify-content:flex-start;gap:14px!important;padding:12px 14px!important;text-align:left}
+.area .ai{font-size:30px}.area span b{font-size:16px;display:block}.area small{color:#94a3b8;font-size:12px}
+.rules{grid-column:1/-1;text-align:left;font-size:13px;line-height:1.5;color:#cbd5e1;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:12px}.rules b{color:#5eead4}
+.lv.off{opacity:.4}.lv.back{grid-column:1/-1;background:#0f172a;border-style:dashed}
+#cover{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 35%,#134e4a,#0b1120 70%);display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+#cover.hide{display:none}
+#cover h1{margin:6px 0 2px;font-size:34px;letter-spacing:3px;color:#ecfdf5}#cover p{margin:0 0 22px;color:#5eead4;font-size:14px}
+#cover .mel{font-size:84px;animation:rock 2.2s ease-in-out infinite}
+@keyframes rock{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+#cover button{background:#0d9488;color:#fff;border:0;border-radius:14px;padding:14px 38px;font-size:18px;font-weight:700;cursor:pointer}
+.lv{background:#1e293b;border:2px solid #334155;border-radius:12px;color:#f1f5f9;padding:8px 4px;cursor:pointer;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.lv b{font-size:18px}.lv.done{border-color:#2dd4bf}.lv.cur{background:#0c4a6e;border-color:#38bdf8}
+#rs{border-color:#854d0e;color:#fde047}
+#desc{font-size:13px;color:#94a3b8;margin-top:6px;line-height:1.3}
+#wrap{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:6px}
+canvas{background:#0f172a;border:2px solid #334155;border-radius:10px;image-rendering:pixelated;touch-action:none}
+#hint,#toast{position:absolute;left:50%;transform:translateX(-50%);background:rgba(2,6,23,.85);border:1px solid #2dd4bf;color:#ccfbf1;padding:8px 14px;border-radius:10px;font-size:13px;pointer-events:none;text-align:center;max-width:80%}
+#hint{top:30%}#toast{top:6px;display:none;font-size:12px;padding:4px 10px;border-color:#fde047;color:#fef9c3}
+#ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.72);z-index:5}
+#ov.show{display:flex}
+.modal{background:#0f172a;border:2px solid #2dd4bf;border-radius:16px;padding:20px 24px;text-align:center}
+.modal h2{margin:0 0 8px;color:#5eead4}.modal p{margin:0 0 14px;color:#cbd5e1;font-size:14px}
+.modal button{background:#0d9488;color:#fff;border:0;padding:10px 20px;border-radius:10px;font-weight:700;cursor:pointer}
+.tools{padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#0f172a;border-top:1px solid #1e293b;display:grid;grid-template-columns:repeat(5,1fr);gap:5px;flex-shrink:0}
+.t{background:#1e293b;border:2px solid #334155;border-radius:14px;padding:8px 4px;color:#f8fafc;display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.t.on{border-color:#38bdf8;background:#0c4a6e}.t.sand.on{border-color:#facc15;background:#422006}.t.gas.on{border-color:#86efac;background:#052e16}.t.oil.on{border-color:#f59e0b;background:#451a03}.t.fire.on{border-color:#f43f5e;background:#4c0519}
+.t i{font-style:normal;font-size:20px}.t b{font-size:11px}.t small{font-size:11px;color:#94a3b8}
+</style></head><body>
+<header><div class="row"><div class="title">🍉 Melon Escape<span id="badge" class="badge"></span></div>
+<div class="btns"><button class="b wide" id="mn">☰ Niveles</button><button class="b" id="rs" title="Reiniciar">↺</button></div></div>
+<div id="desc"></div></header>
+<div id="wrap"><canvas id="c" width="100" height="140"></canvas><div id="hint"></div><div id="toast">¿Atascado? Pulsa ↺ para reiniciar</div>
+<div id="menu"><h3><span id="mt">Elige un área</span><button class="b" id="mc">✕</button></h3><div id="grid"></div></div>
+<div id="ov"><div class="modal"><h2>¡Nivel superado!</h2><p id="wt"></p><button id="nx">Siguiente nivel</button></div></div></div>
+<div class="tools">
+<button class="t sand on" data-t="sand"><i>⏳</i><b>Arena</b><small id="n-sand"></small></button>
+<button class="t water" data-t="water"><i>💧</i><b>Agua</b><small id="n-water"></small></button>
+<button class="t oil" data-t="oil"><i>🛢️</i><b>Aceite</b><small id="n-oil"></small></button>
+<button class="t gas" data-t="gas"><i>💨</i><b>Gas</b><small id="n-gas"></small></button>
+<button class="t fire" data-t="fire"><i>🔥</i><b>Chispa</b><small id="n-fire"></small></button></div>
+<div id="cover"><div><div class="mel">🍉</div><h1>MELON ESCAPE</h1><p>Guía el melón hasta la salida</p><button id="play">Jugar</button></div></div>
+<script>
+const W=100,H=140,RX=5.4,RY=3.7;
+const [EMPTY,WALL,SAND,WATER,FIRE,STEAM,WOOD]=[0,1,2,3,4,5,6],OIL=7,OFIRE=8,GAS=9,ROCK=10,BELT=11,WHEEL=12,SEESAW=13,SPRING=14,LEVER=15,GATE=16;
+const $=id=>document.getElementById(id),canvas=$('c'),ctx=canvas.getContext('2d'),img=ctx.createImageData(W,H);
+let grid=new Uint8Array(W*H),life=new Uint8Array(W*H),mv=new Uint8Array(W*H),cf=0;
+let lvl=0,tool='sand',drawing=false,px=0,py=0,won=false,counts={},m={},door={},frame=0,still=0,fireCd=0,done=[],blast=0,blastG=0,blastX=0,flowX=0,beltDir=1,plate=null,wheel=null,wcells=[],wang=0,see=null,scells=[],sang=0,sav=0,nf=null,msg=0,fx=[];
+try{done=JSON.parse(localStorage.getItem('melonDone')||'[]')}catch(e){}
+const idx=(x,y)=>y*W+x,inB=(x,y)=>x>=0&&x<W&&y>=0&&y<H;
+const get=(x,y)=>inB(x,y)?grid[idx(x,y)]:WALL;
+function set(x,y,t,l=0){if(!inB(x,y))return;const i=idx(x,y);grid[i]=t;life[i]=l}
+function box(x,y,w,h,t){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)set(i,j,t)}
+function line(x0,y0,x1,y1,r,t){const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))*2;for(let s=0;s<=n;s++){const x=Math.round(x0+(x1-x0)*s/n),y=Math.round(y0+(y1-y0)*s/n);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)set(x+dx,y+dy,t)}}
+function frameBox(){box(0,0,W,3,WALL);box(0,H-4,W,4,WALL);box(0,0,3,H,WALL);box(W-3,0,3,H,WALL)}
+function slope(x0,x1,y0,y1){for(let x=x0;x<x1;x++){const t=Math.round(y0+(x-x0)*(y1-y0)/(x1-x0));box(x,t,1,H-t,WALL)}}
+function wood(x,y,w,h){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(get(i,j)===EMPTY)set(i,j,WOOD)}
+function fillW(x0,x1,y0,y1){for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(get(x,y)===EMPTY)set(x,y,WATER)}
+function tun(x0,x1,y0,y1,h){for(let x=x0;x<x1;x++){const fl=Math.round(y0+(x-x0)*(y1-y0)/(x1-x0));box(x,fl-h,1,h,EMPTY)}}
+function rock(x,w,h){for(let i=x;i<x+w;i++){let y=135;while(get(i,y)!==EMPTY&&y>60)y--;box(i,y-h+1,1,h,ROCK)}}
+let pads=[];
+function sprs(x0,x1,y0,y1){const a=Math.atan2(y1-y0,x1-x0);pads.push({x0,x1,nx:Math.sin(a),ny:-Math.cos(a)});for(let x=x0;x<x1;x++){const t=Math.round(y0+(x-x0)*(y1-y0)/(x1-x0));box(x,t,1,124-t,SPRING)}}
+function ramps0(){line(3,30,58,52,3,WALL);line(94,62,18,92,3,WALL)}
+function ramps(){line(3,30,58,52,3,WALL);line(94,62,18,92,3,WALL);slope(3,46,100,116);slope(62,97,116,128);box(46,128,16,8,WALL)}
+const NAMES=['Foso','Barrera','Doble foso','Piscina','Vapor y madera','Mezcla','Trampilla','Valle','Dos pisos','Compuertas','Final','Caldera','Cañón','Bóveda','Mecha','Doble mecha','Caldera II','Mina','Veta doble','Chimenea','Mina profunda','Cintas','Noria','La carpa','Colchonetas','La catapulta'];
+
+const LEVELS=[
+{n:'NIVEL 1 / 6',d:'Dibuja ARENA para rellenar el foso y que el melón llegue a EXIT.',hint:'👆 Mantén el dedo sobre el foso para dibujar arena',
+ c:{sand:650,water:500,fire:4},melon:[14,20],exit:{x:70,y:98,w:16,h:20},
+ build(){frameBox();ramps()}},
+{n:'NIVEL 2 / 6',d:'Rellena el foso con ARENA y quema la barrera de madera con una CHISPA.',hint:'🔥 Toca la madera con Chispa para quemarla',
+ c:{sand:650,water:500,fire:8},melon:[14,20],exit:{x:80,y:102,w:14,h:20},
+ build(){frameBox();ramps();wood(72,88,6,40)}},
+{n:'NIVEL 3 / 6',d:'Dos fosos y una barrera. Rellénalos con ARENA, quema la madera y apaga las brasas con AGUA.',hint:'💧 El melón no cruza el fuego: usa Agua para apagarlo',
+ c:{sand:750,water:500,fire:8},melon:[14,20],exit:{x:82,y:106,w:13,h:22},
+ build(){frameBox();line(3,30,58,52,3,WALL);line(94,62,18,92,3,WALL);slope(3,28,100,112);box(28,122,14,14,WALL);slope(42,64,112,126);box(64,134,14,2,WALL);slope(78,97,126,134);wood(50,96,5,40)}},
+{n:'NIVEL 4 / 6',d:'El foso está lleno de AGUA. Rellénalo de arena o evapórala con una CHISPA.',hint:'🔥 Una chispa sobre el agua la convierte en vapor',
+ c:{sand:650,water:300,fire:6},melon:[14,20],exit:{x:70,y:98,w:16,h:20},
+ build(){frameBox();ramps();fillW(46,62,116,128)}},
+{n:'NIVEL 5 / 6',d:'Foso con agua y barrera de madera: rellénalo o evapóralo y quema la madera.',hint:'♨️ El vapor sube y se queda bajo el techo un rato',
+ c:{sand:650,water:300,fire:10},melon:[14,20],exit:{x:80,y:102,w:14,h:22},
+ build(){frameBox();ramps();wood(72,88,6,40);fillW(46,62,116,128)}},
+{n:'NIVEL 6 / 6',d:'Dos fosos con agua y una barrera. Mezcla arena, vapor y fuego.',hint:'🧪 Combina todo lo aprendido',
+ c:{sand:800,water:300,fire:10},melon:[14,20],exit:{x:82,y:106,w:13,h:22},
+ build(){frameBox();line(3,30,58,52,3,WALL);line(94,62,18,92,3,WALL);slope(3,28,100,112);box(28,122,14,14,WALL);slope(42,64,112,126);box(64,134,14,2,WALL);slope(78,97,126,134);wood(50,96,5,40);fillW(28,42,112,122);fillW(64,78,126,134)}},
+{d:'Quema la plataforma de madera para que el melón caiga al piso de abajo.',hint:'🔥 Toca la madera con una Chispa',
+ c:{sand:300,water:200,fire:4},melon:[18,30],exit:{x:70,y:100,w:16,h:21},
+ build(){frameBox();slope(3,60,92,118);slope(60,97,118,128);wood(8,42,40,4)}},
+{d:'Un valle ancho: rellénalo de ARENA hasta el borde para cruzarlo.',hint:'⏳ Es ancho: necesitarás mucha arena',
+ c:{sand:600,water:200,fire:4},melon:[14,20],exit:{x:64,y:96,w:16,h:21},
+ build(){frameBox();ramps0();slope(3,28,100,114);box(28,124,28,12,WALL);slope(56,97,114,126)}},
+{d:'Dos pisos: quema la compuerta de arriba y rellena el foso de abajo.',hint:'🪵 La madera arde y el melón cae al piso inferior',
+ c:{sand:600,water:200,fire:6},melon:[8,34],exit:{x:78,y:98,w:16,h:21},
+ build(){frameBox();line(3,48,30,60,3,WALL);wood(16,30,5,28);slope(3,66,100,118);box(66,128,14,8,WALL);slope(80,97,118,128)}},
+{d:'Dos compuertas y un foso con agua en medio. Piensa el orden.',hint:'💨 Las chispas evaporan el agua; la arena la desplaza',
+ c:{sand:450,water:300,fire:10},melon:[14,20],exit:{x:80,y:102,w:14,h:21},
+ build(){frameBox();ramps();wood(32,84,5,34);wood(72,88,6,40);fillW(46,62,116,128)}},
+{d:'Final: plataforma de madera, valle ancho y compuerta de salida.',hint:'🏁 Usa todo lo aprendido',
+ c:{sand:600,water:300,fire:10},melon:[18,24],exit:{x:78,y:98,w:14,h:21},
+ build(){frameBox();slope(3,28,100,114);box(28,124,28,12,WALL);slope(56,97,114,126);wood(6,42,36,4);wood(68,84,5,40)}},
+{d:'Sin rampas: el aceite ardiendo sobre el agua provoca una explosión (boilover) que lanza el melón al cielo.',hint:'🛢️ Vierte aceite sobre el agua y préndelo… ¡y aléjate!',
+ c:{sand:1200,water:600,fire:6,oil:2500},melon:[50,108],exit:{x:40,y:14,w:22,h:14},
+ build(){frameBox();box(34,12,6,124,WALL);box(62,12,6,124,WALL);box(34,88,6,12,EMPTY);box(62,88,6,12,EMPTY);fillW(40,62,112,136)}},
+{d:'Sin rampas: lanza el melón por encima del muro. La explosión empuja lejos de donde arde el aceite.',hint:'💥 Enciende el aceite a la izquierda del melón',
+ c:{sand:800,water:600,fire:6,oil:2500},melon:[27,116],exit:{x:72,y:102,w:22,h:22},
+ build(){frameBox();box(3,124,94,12,WALL);box(6,106,3,18,WALL);box(32,106,3,18,WALL);slope(46,70,100,124);box(3,56,94,10,WALL);fillW(9,32,112,124)}},
+{d:'Quema la tapa de madera y lanza el melón con una explosión.',hint:'🪵 Primero la tapa, después el aceite',
+ c:{sand:800,water:600,fire:6,oil:2500},melon:[50,108],exit:{x:40,y:20,w:22,h:14},
+ build(){frameBox();box(34,12,6,124,WALL);box(62,12,6,124,WALL);box(34,88,6,12,EMPTY);box(62,88,6,12,EMPTY);fillW(40,62,112,136);wood(40,40,16,6)}},
+{d:'Rellena el foso y quema la madera. El aceite sirve de mecha para que el fuego llegue lejos.',hint:'🛢️ El aceite arde: úsalo como mecha',
+ c:{sand:700,water:300,fire:4,oil:1500},melon:[14,20],exit:{x:80,y:102,w:14,h:22},nf:{x:64,y:70,w:33,h:66},
+ build(){frameBox();ramps();wood(72,88,6,40)}},
+{d:'Dos compuertas y un foso con agua en medio. Piensa el orden.',hint:'🛢️ El aceite puede ser una mecha',
+ c:{sand:700,water:400,fire:6,oil:2500},melon:[14,20],exit:{x:80,y:102,w:14,h:22},nf:[{x:26,y:70,w:24,h:66},{x:64,y:70,w:33,h:66}],
+ build(){frameBox();ramps();wood(32,84,5,34);wood(72,88,6,40);fillW(46,62,116,128)}},
+{d:'Una tapa de madera cierra el pozo. Quémala y lanza el melón con la explosión.',hint:'🏁 Primero la tapa, después la explosión',
+ c:{sand:800,water:600,fire:6,oil:3500},melon:[50,108],exit:{x:40,y:20,w:22,h:14},nf:{x:34,y:34,w:34,h:22},
+ build(){frameBox();box(34,12,6,124,WALL);box(62,12,6,124,WALL);box(34,88,6,12,EMPTY);box(62,88,6,12,EMPTY);fillW(40,62,112,136);wood(40,40,16,6)}},
+{d:'Una roca frágil cierra el túnel. El fuego no la rompe: el gas, al arder, explota y sí.',hint:'💨 Echa gas junto a la roca y préndele fuego',
+ c:{sand:0,water:0,fire:3,gas:200},melon:[15,40],exit:{x:70,y:108,w:18,h:22},
+ build(){frameBox();box(3,60,94,76,WALL);box(8,60,16,56,EMPTY);tun(24,90,116,132,16);slope(8,24,108,116);rock(60,3,16)}},
+{d:'Dos rocas y gas para una sola explosión: piensa cómo unirlas.',hint:'🧨 Un camino continuo de gas explota en cadena',
+ c:{sand:0,water:0,fire:3,gas:150},melon:[15,40],exit:{x:76,y:110,w:14,h:20},
+ build(){frameBox();box(3,60,94,76,WALL);box(8,60,16,56,EMPTY);tun(24,90,116,132,16);slope(8,24,108,116);rock(44,3,16);rock(70,3,16)}},
+{d:'Una roca tapa el pozo. Una columna de gas rompe la roca y lanza el melón.',hint:'💨 Vierte gas desde el suelo y préndelo mientras sigues echando',
+ c:{sand:0,water:0,fire:3,gas:1400},melon:[50,126],exit:{x:40,y:20,w:22,h:20},
+ build(){frameBox();box(34,12,6,124,WALL);box(62,12,6,124,WALL);box(40,40,22,4,ROCK)}},
+{d:'Mina profunda: un foso con arena y, después, una roca frágil. Cada recurso tiene su sitio.',hint:'⏳ Arena primero; gas pegado a la roca y préndelo mientras lo echas',
+ c:{sand:300,water:0,fire:3,gas:130},melon:[15,40],exit:{x:74,y:110,w:14,h:20},
+ build(){frameBox();box(3,60,94,76,WALL);box(8,60,16,56,EMPTY);tun(24,90,116,132,16);box(44,120,16,14,EMPTY);slope(8,24,108,116);rock(68,3,16)}},
+{d:'Tres pisos sin rampas: empuja el melón con arena desde la plataforma alta, quema la madera del piso medio y termina con el puente y la cinta.',hint:'⏳ Montón de arena a su lado para empujarlo · 🔥 quema la madera · 💧 agua para que deslice',
+ c:{sand:1400,water:600,fire:3,gas:0},melon:[84,36],exit:{x:84,y:96,w:12,h:16},belt:1,
+ build(){frameBox();box(3,112,36,24,WALL);box(53,112,44,24,WALL);box(53,112,28,2,BELT);box(70,44,27,4,WALL);box(30,76,60,4,WALL);box(86,52,4,24,WALL);wood(40,56,5,20)}},
+{d:'',hint:'',
+ c:{sand:700,water:400,fire:0,gas:0},melon:[12,62],exit:{x:84,y:108,w:12,h:16},wheel:{cx:50,cy:70,R:20,n:6,w:.011},
+ build(){frameBox();box(3,124,94,12,WALL);box(3,70,38,54,WALL);slope(60,82,72,86)}},
+{d:'',hint:'',
+ c:{sand:600,water:200,fire:0,gas:0},melon:[10,45],exit:{x:84,y:108,w:12,h:16},wheel:{cx:34,cy:53,R:16,n:6,w:.011},see:{px:66,py:59,L:12,a0:-.06,min:-.06,max:.26,xmin:0,hold:220},
+ build(){frameBox();box(3,124,94,12,WALL);box(3,53,22,71,WALL);slope(44,60,53,60);box(65,66,3,58,WALL)}},
+{d:'',hint:'',
+ c:{sand:500,water:200,fire:8,gas:0},melon:[14,26],exit:{x:93,y:80,w:4,h:36},
+ build(){frameBox();box(3,124,94,12,WALL);box(3,34,17,90,WALL);slope(20,30,34,50);sprs(40,64,112,124);slope(68,97,100,114);wood(90,40,3,74)}},
+{d:'',hint:'',
+ c:{sand:260,water:200,fire:4,gas:0},melon:[18,100],exit:{x:88,y:44,w:9,h:18},see:{px:29,py:108,L:14,a0:-.2,min:-.2,max:.5,xmin:0,hold:220,launch:6.5},
+ build(){frameBox();box(3,124,94,12,WALL);box(3,100,10,24,WALL);box(28,114,3,10,WALL);box(66,62,31,62,WALL)}}
+];
+function loadLevel(n){pads=[];levOn=false;fx=[];blast=0;blastG=0;blastX=0;flowX=0;plate=LEVELS[n].plate?{...LEVELS[n].plate,n:0}:null;wheel=LEVELS[n].wheel||null;wcells=[];wang=0;see=LEVELS[n].see||null;scells=[];sang=see?see.a0:0;sav=0;beltDir=LEVELS[n].belt||1;nf=null;lvl=n;won=false;still=0;frame=0;$('ov').classList.remove('show');$('toast').style.display='none';
+ grid.fill(0);life.fill(0);const L=LEVELS[n];counts={oil:0,gas:0,...L.c};m={x:L.melon[0],y:L.melon[1],vx:0,vy:0,nx:0};door={...L.exit};L.build();
+ {const a=areaOf(n),A=AREAS[a<0?0:a];$('badge').textContent=A.n+' · '+(A.L.indexOf(n)+1)+'/'+A.L.length+' · '+NAMES[n]}$('desc').textContent=L.d;$('hint').textContent=L.hint;$('hint').style.display='block';
+ upd()}
+function upd(){for(const k in counts)$('n-'+k).textContent=counts[k]}
+function swap(a,b,c,d){const i=idx(a,b),j=idx(c,d),t=grid[i],l=life[i];grid[i]=grid[j];life[i]=life[j];grid[j]=t;life[j]=l}
+const inM=(x,y)=>{const dx=x+.5-m.x,dy=y+.5-m.y;return dx*dx/(RX*RX)+dy*dy/(RY*RY)<1};
+const emp=(x,y)=>get(x,y)===EMPTY&&!inM(x,y);
+function fl(){}
+function stepSee(){if(!see)return;for(const i of scells)if(grid[i]===SEESAW)grid[i]=EMPTY;scells=[];
+ const c=Math.cos(sang),sn=Math.sin(sang),L=see.L;let T=0;
+ {const rx=m.x-see.px,ry=m.y-see.py,al=rx*c+ry*sn,pp=rx*sn-ry*c;if(Math.abs(al)<=L+2&&pp>-2&&pp<RY+4)T+=20*rx}
+ for(let y=Math.floor(see.py-L-8);y<=Math.ceil(see.py+L+8);y++)for(let x=Math.floor(see.px-L-1);x<=Math.ceil(see.px+L+1);x++){if(get(x,y)!==SAND)continue;const rx=x+.5-see.px,ry=y+.5-see.py,al=rx*c+ry*sn,pp=rx*sn-ry*c;if(Math.abs(al)<=L+3&&pp>1&&pp<40){T+=rx;if(sang>.05&&Math.random()<.4){if(get(x+1,y)===EMPTY&&!inM(x+1,y)){set(x+1,y,SAND,0);set(x,y,EMPTY)}else if(Math.random()<.25)set(x,y,EMPTY)}}}
+ if(sang>=see.max-.001&&T>-see.hold)T=0;if(sang<=see.min+.001&&T<see.hold)T=0;
+ const prevA=sang;sav+=T*.00012;sav*=.9;sang+=sav;if(sang>see.max){sang=see.max;sav=0}if(sang<see.min){sang=see.min;sav=0}
+ if(see.launch&&prevA<see.max-.02&&sang>=see.max-.001){const rx=m.x-see.px,ry=m.y-see.py,cc=Math.cos(sang),ss=Math.sin(sang),al=rx*cc+ry*ss,pp=rx*ss-ry*cc;if(Math.abs(al)<=see.L+3&&pp>-2&&pp<RY+5){m.vx=ss*see.launch;m.vy=-cc*see.launch;m.boost=60;m.sl=0}}
+ const c2=Math.cos(sang),s2=Math.sin(sang);
+ for(let al=-L;al<=L;al+=.5)for(let d=0;d<3;d++){const X=Math.round(see.px+al*c2-s2*d),Y=Math.round(see.py+al*s2+c2*d);if(inB(X,Y)&&X>=(see.xmin||0)){const i=idx(X,Y);if(grid[i]===EMPTY){grid[i]=SEESAW;scells.push(i)}}}
+ if(sang<.05)for(let h=1;h<=6;h++){const X=Math.round(see.px+L*c2+s2*h),Y=Math.round(see.py+L*s2-c2*h);if(inB(X,Y)){const i=idx(X,Y);if(grid[i]===EMPTY){grid[i]=SEESAW;scells.push(i)}}}}
+function stepWheel(){if(!wheel)return;for(const i of wcells)if(grid[i]===WHEEL)grid[i]=EMPTY;wcells=[];wang+=wheel.w;
+ for(let b=0;b<wheel.n;b++){const th=wang+b*6.2832/wheel.n,c=Math.cos(th),sn=Math.sin(th);
+  for(let r=4;r<=wheel.R;r+=.5){const x=Math.round(wheel.cx+c*r),y=Math.round(wheel.cy+sn*r);
+   for(const[dx,dy]of[[0,0],[1,0],[0,1],[1,1]]){const X=x+dx,Y=y+dy;if(inB(X,Y)){const i=idx(X,Y);if(grid[i]===EMPTY){grid[i]=WHEEL;wcells.push(i)}}}}}}
+function onBelt(){const bx=Math.floor(m.x),by=Math.floor(m.y+RY+1);return[-2,0,2].some(d=>get(bx+d,by)===BELT||get(bx+d,by+1)===BELT)}
+function boom(gx,gy){const st=[[gx,gy]];let n=0;
+ while(st.length&&n<500){const[px,py]=st.pop();if(get(px,py)!==GAS&&!(px===gx&&py===gy))continue;n++;set(px,py,OFIRE,6);
+  const dd=Math.hypot(px-m.x,py-m.y),ww=2.5*Math.max(0,1-dd/45);blastG+=ww;blastX+=ww*(m.x-px)/(dd||1);if(fx.length<50&&Math.random()<.2)fx.push({x:px,y:py,t:0});
+  for(let a=-4;a<=4;a++)for(let b=-12;b<=12;b++){const t=get(px+a,py+b);if(t===WOOD||t===ROCK)set(px+a,py+b,EMPTY)}
+  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)if(get(px+a,py+b)===GAS&&Math.random()<.9)st.push([px+a,py+b])}}
+function stepCA(){
+cf=cf%250+1;
+for(let y=H-2;y>=1;y--){const lr=Math.random()<.5;
+ for(let i=1;i<W-1;i++){const x=lr?i:W-1-i,t=grid[idx(x,y)];if(!t||t===WALL||t===WOOD||t===ROCK||t===BELT||t===WHEEL||t===SEESAW||t===SPRING||t===LEVER||t===GATE)continue;
+ if(t===SAND){const b=get(x,y+1);
+  if((b===EMPTY||b===WATER||b===STEAM||b===OIL||b===GAS)&&!inM(x,y+1))swap(x,y,x,y+1);
+  else{const d=Math.random()<.5?-1:1;let ok=0;for(const e of[d,-d]){const c=get(x+e,y+1);if((c===EMPTY||c===WATER||c===OIL)&&!inM(x+e,y+1)){swap(x,y,x+e,y+1);ok=1;break}}if(!ok&&Math.random()<.4&&emp(x+d,y)&&get(x+d,y+1)===SAND&&get(x+d,y+2)===SAND)swap(x,y,x+d,y)}}
+ else if(t===OIL){
+  if(emp(x,y+1)||(get(x,y+1)===GAS&&!inM(x,y+1)))swap(x,y,x,y+1);
+  else{const d=Math.random()<.5?-1:1;
+   if(emp(x+d,y+1))swap(x,y,x+d,y+1);else if(emp(x-d,y+1))swap(x,y,x-d,y+1);
+   else if(emp(x+d,y)){swap(x,y,x+d,y);fl(x,y,d)}else if(emp(x-d,y)){swap(x,y,x-d,y);fl(x,y,-d)}}}
+ else if(t===WATER){
+  if(emp(x,y+1)||((get(x,y+1)===OIL||get(x,y+1)===GAS)&&!inM(x,y+1)))swap(x,y,x,y+1);
+  else{const d=Math.random()<.5?-1:1;
+   if(emp(x+d,y+1))swap(x,y,x+d,y+1);else if(emp(x-d,y+1))swap(x,y,x-d,y+1);
+   else if(emp(x+d,y)){swap(x,y,x+d,y);fl(x,y,d)}else if(emp(x-d,y)){swap(x,y,x-d,y);fl(x,y,-d)}}}
+ else if(t===FIRE||t===OFIRE){const k=idx(x,y);if(life[k]>0)life[k]--;else{set(x,y,EMPTY);continue}
+  let gone=false;
+  for(const[dx,dy]of[[0,-1],[1,0],[-1,0],[0,1]]){const n=get(x+dx,y+dy);
+   if(n===WOOD&&Math.random()<(t===OFIRE?.2:.06))set(x+dx,y+dy,FIRE,40+Math.floor(Math.random()*30));
+   else if(n===OIL&&Math.random()<.3)set(x+dx,y+dy,OFIRE,70+Math.floor(Math.random()*50));
+   else if(n===GAS&&Math.random()<.8)boom(x+dx,y+dy);
+   else if(n===WATER){let cnt=0;for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)if(get(x+a,y+b)===WATER){set(x+a,y+b,STEAM,200);cnt++}
+    if(t===OFIRE){const dd=Math.hypot(x-m.x,y-m.y),ww=cnt*Math.max(0,1-dd/55);blast+=ww;blastX+=ww*(m.x-x)/(dd||1);if(fx.length<50)fx.push({x,y,t:0})}
+    set(x,y,EMPTY);gone=true;break}}
+  if(gone)continue;
+  if(Math.random()<.1&&emp(x,y-1))swap(x,y,x,y-1)}
+ else if(t===GAS){const k=idx(x,y),u=get(x,y-1);if(mv[k]===cf)continue;
+  if(emp(x,y-1)||((u===WATER||u===OIL)&&!inM(x,y-1))){swap(x,y,x,y-1);mv[idx(x,y-1)]=cf}
+  else{if(Math.random()<.25){if(life[k]>0)life[k]--;else{set(x,y,EMPTY);continue}}
+   const d=Math.random()<.5?-1:1;if(emp(x+d,y-1)){swap(x,y,x+d,y-1);mv[idx(x+d,y-1)]=cf}else if(emp(x+d,y)&&Math.random()<.6){swap(x,y,x+d,y);mv[idx(x+d,y)]=cf}}}
+ else if(t===STEAM){const k=idx(x,y);
+  const u=get(x,y-1);if(emp(x,y-1)||((u===WATER||u===OIL)&&!inM(x,y-1)))swap(x,y,x,y-1);else{if(life[k]>0)life[k]--;else{set(x,y,EMPTY);continue}const d=Math.random()<.5?-1:1;if(emp(x+d,y-1))swap(x,y,x+d,y-1);else if(emp(x+d,y)&&Math.random()<.5)swap(x,y,x+d,y)}}
+}}}
+function resolve(){let nx=0,ny=0,hit=false;
+ for(let it=0;it<8;it++){let sx=0,sy=0,c=0;
+  for(let y=Math.floor(m.y-RY-1);y<=Math.ceil(m.y+RY+1);y++)for(let x=Math.floor(m.x-RX-1);x<=Math.ceil(m.x+RX+1);x++){
+   const t=get(x,y);if(t!==WALL&&t!==WOOD&&t!==SAND&&t!==FIRE&&t!==ROCK&&t!==BELT&&t!==WHEEL&&t!==SEESAW&&t!==SPRING&&t!==LEVER&&t!==GATE)continue;
+   const dx=m.x-x-.5,dy=m.y-y-.5,q=dx*dx/(RX*RX)+dy*dy/(RY*RY);
+   if(q<1.2){const gx=dx/(RX*RX),gy=dy/(RY*RY),l=Math.hypot(gx,gy)||1,w=1.2-q;sx+=gx/l*w;sy+=gy/l*w;c++}}
+  if(!c)break;const l=Math.hypot(sx,sy)||1;sx/=l;sy/=l;m.x+=sx*.3;m.y+=sy*.3;nx+=sx;ny+=sy;hit=true}
+ if(hit){const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;if(ny<-.9&&Math.abs(nx)<.3){nx=0;ny=-1}
+  const vn=m.vx*nx+m.vy*ny;if(vn<0){m.vx-=vn*nx*1.1;m.vy-=vn*ny*1.1}m.nx=nx;m.ny=ny}
+ return hit?ny:0}
+function contact(px,py){let sx=0,sy=0,c=0;
+ for(let y=Math.floor(py-RY-1);y<=Math.ceil(py+RY+1);y++)for(let x=Math.floor(px-RX-1);x<=Math.ceil(px+RX+1);x++){
+  const t=get(x,y);if(t!==WALL&&t!==WOOD&&t!==SAND&&t!==FIRE&&t!==ROCK&&t!==BELT&&t!==WHEEL&&t!==SEESAW&&t!==SPRING&&t!==LEVER&&t!==GATE)continue;
+  const dx=px-x-.5,dy=py-y-.5,q=dx*dx/(RX*RX)+dy*dy/(RY*RY);
+  if(q<1.2){const gx=dx/(RX*RX),gy=dy/(RY*RY),l=Math.hypot(gx,gy)||1,w=1.2-q;sx+=gx/l*w;sy+=gy/l*w;c++}}
+ const l=Math.hypot(sx,sy)||1;return{c,nx:sx/l,ny:sy/l}}
+function doorHit(){if(m.x+RX>door.x&&m.x-RX<door.x+door.w&&m.y+RY>door.y&&m.y-RY<door.y+door.h)win()}
+const nfl=()=>nf?(Array.isArray(nf)?nf:[nf]):[];
+const inNF=(x,y)=>nfl().some(z=>x>=z.x&&x<z.x+z.w&&y>=z.y&&y<z.y+z.h);
+function showToast(){const t=$('toast');if(msg>0){msg--;t.textContent='🚫 Zona sin chispas: usa aceite como mecha';t.style.display='block'}else{t.textContent='¿Atascado? Pulsa ↺ para reiniciar';t.style.display=still>240?'block':'none'}}
+function springNormal(){for(const p of pads)if(m.x>=p.x0-4&&m.x<=p.x1+4)return[p.nx,p.ny];return[0,-1]}
+function springNormalOld(){let sx=0,sy=0;for(let y=Math.floor(m.y-RY-1);y<=Math.ceil(m.y+RY+2);y++)for(let x=Math.floor(m.x-RX-1);x<=Math.ceil(m.x+RX+1);x++){if(get(x,y)!==SPRING||get(x,y-1)===SPRING)continue;const dx=m.x-x-.5,dy=m.y-y-.5,q=dx*dx/(RX*RX)+dy*dy/(RY*RY);if(q<1.6){const gx=dx/(RX*RX),gy=dy/(RY*RY),l=Math.hypot(gx,gy)||1;sx+=gx/l;sy+=gy/l}}const l=Math.hypot(sx,sy);if(l<.01)return[0,-1];let nx=sx/l,ny=sy/l;if(ny>-.3){ny=-.3;const k=Math.hypot(nx,ny);nx/=k;ny/=k}return[nx,ny]}
+function onSpring(){const bx=Math.floor(m.x),by=Math.floor(m.y+RY+1);for(let d=-4;d<=4;d++)for(let e=0;e<=2;e++)if(get(bx+d,by+e)===SPRING)return true;return false}
+function onPlank(){if(!see)return false;const bx=Math.floor(m.x),by=Math.floor(m.y+RY+1);for(let d=-3;d<=3;d++)for(let e=0;e<=2;e++)if(get(bx+d,by+e)===SEESAW)return true;return false}
+function nearMover(){for(let y=Math.floor(m.y-RY-3);y<=Math.ceil(m.y+RY+3);y++)for(let x=Math.floor(m.x-RX-3);x<=Math.ceil(m.x+RX+3);x++){const t=get(x,y);if(t===WHEEL||t===SEESAW)return true}return false}
+function waterFrac(){let wc=0,ec=0,sc=0,tot=0;for(let y=Math.floor(m.y-RY-2);y<=Math.ceil(m.y+RY+2);y++)for(let x=Math.floor(m.x-RX-2);x<=Math.ceil(m.x+RX+2);x++){const dx=x+.5-m.x,dy=y+.5-m.y;if(dx*dx/((RX+1.2)**2)+dy*dy/((RY+1.2)**2)>1)continue;if(inM(x,y))continue;tot++;const t=get(x,y);if(t===WATER)wc++;else if(t===EMPTY||t===STEAM||t===OIL||t===GAS||t===OFIRE)ec++;else sc++}return{wc,f:(wc+ec)?Math.min(.38,wc/(wc+ec)*.376*(1+(tot?sc/tot:0))):0}}
+function wetNear(){for(let y=Math.floor(m.y-RY-2);y<=Math.ceil(m.y+RY+2);y++)for(let x=Math.floor(m.x-RX-2);x<=Math.ceil(m.x+RX+2);x++)if(get(x,y)===STEAM)return true;return waterFrac().f>.22}
+const BOUNCE=5.5;
+let levOn=false;
+function stepPlate(){if(levOn||!plate)return;let n=0;for(let y=plate.y;y<plate.y+plate.h;y++)for(let x=plate.x;x<plate.x+plate.w;x++)if(get(x,y)===SAND)n++;plate.n=n;if(n>=plate.need){levOn=true;for(let i=0;i<W*H;i++)if(grid[i]===LEVER||grid[i]===GATE)grid[i]=EMPTY;for(let k=0;k<14;k++)fx.push({x:plate.x+Math.random()*plate.w,y:plate.y+plate.h/2,t:0})}}
+function stepLever(){if(levOn)return;for(let y=Math.floor(m.y-RY-2);y<=Math.ceil(m.y+RY+2);y++)for(let x=Math.floor(m.x-RX-2);x<=Math.ceil(m.x+RX+2);x++)if(get(x,y)===LEVER){levOn=true;for(let i=0;i<W*H;i++)if(grid[i]===LEVER||grid[i]===GATE)grid[i]=EMPTY;for(let k=0;k<12;k++)fx.push({x:x+Math.random()*8-4,y:y+Math.random()*8-4,t:0});return}}
+function stepMelon(){if(won)return;stepLever();if((wheel||see)&&nearMover())m.sl=0;if(blast>0||blastG>0)m.sl=0;
+ if(m.sl){const c=contact(m.x,m.y+.4);if(c.c&&c.ny<-.5&&Math.abs(c.nx)<.07&&!wetNear()&&!onBelt()&&!onSpring()){still++;showToast();return}m.sl=0;still=0}
+ const WF=waterFrac(),wc=WF.wc;let f=WF.f;{let up=0;for(const dx of[-3,0,3])for(let dy=2;dy<=5;dy++)if(get(Math.round(m.x+dx),Math.round(m.y-RY-dy))===WATER){up++;break}if(up>=2)f=Math.max(f,.38)}let sup=0,sc=0;
+ for(let y=Math.floor(m.y+RY-1);y<=Math.ceil(m.y+RY+25);y++)for(let x=Math.floor(m.x-RX-8);x<=Math.ceil(m.x+RX+8);x++)if(get(x,y)===STEAM)sc++;
+ const lift=Math.min(.8,sc*.014);
+ if(blast>0||blastG>0){m.vy-=Math.min(blast*.085+blastG*.25,12);m.vx+=Math.max(-3,Math.min(3,blastX*.1));m.boost=40;m.sl=0;blast=0;blastG=0;blastX=0}
+ for(let s=0;s<2;s++){
+  m.vy+=(.14-.5*f-lift)/2;m.x+=m.vx/2;m.y+=m.vy/2;
+  const vy0=m.vy,g=resolve();if(g<-.3){sup=1;if(vy0>1.2&&onSpring()){{const nv=springNormal();m.vx=m.vx*.3+nv[0]*BOUNCE;m.vy=nv[1]*BOUNCE;m.boost=30;m.sl=0;sup=0}}}}
+ if(sup&&onBelt())m.vx+=beltDir*.012;
+ const slick=(wc>=3&&f<.5)||onPlank();
+ m.vx*=(slick?.996:.97)-f*.06;m.vy*=f>.1?.88:.98;
+ if(sup){m.vx*=slick?1:.992;if(Math.abs(m.nx)<.07&&Math.hypot(m.vx,m.vy)<.2&&!onBelt()){m.vx=0;m.vy=0;m.sl=1}}
+ m.vx=Math.max(-3,Math.min(3,m.vx));m.vy=Math.max(m.boost>0?-12:-4,Math.min(4,m.vy));if(m.boost>0)m.boost--;
+ m.x=Math.max(RX+3,Math.min(W-RX-3,m.x));m.y=Math.max(RY+3,Math.min(H-RY-4,m.y));
+ still=Math.hypot(m.x-(m.px||0),m.y-(m.py||0))<.03?still+1:0;m.px=m.x;m.py=m.y;
+ showToast();
+ doorHit()}
+function win(){won=true;const a=areaOf(lvl),A=AREAS[a<0?0:a],j=A.L.indexOf(lvl),last=j<0||j>=A.L.length-1;
+ if(!done.includes(lvl)){done.push(lvl);try{localStorage.setItem('melonDone',JSON.stringify(done))}catch(e){}}
+ nxT=last?-1:A.L[j+1];
+ $('wt').textContent=last?'¡Has completado '+A.n+'!':'El melón llegó a la salida.';$('nx').textContent=last?'Volver al menú':'Siguiente nivel';$('ov').classList.add('show')}
+function paint(){if(!drawing||won)return;const x0=Math.floor(px),y0=Math.floor(py);
+ if(tool==='fire'){if(fireCd>0){fireCd--;return}
+  const c=get(x0,y0);if(inNF(x0,y0)){msg=90;fireCd=30;return}
+  if(counts.fire>0&&(c===EMPTY||c===WOOD||c===WATER||c===OIL)&&!inM(x0,y0)){set(x0,y0,FIRE,60);counts.fire--;fireCd=8;upd()}return}
+ for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+  if(dx*dx+dy*dy>4||counts[tool]<=0)continue;const x=x0+dx,y=y0+dy;
+  if(inB(x,y)&&emp(x,y)){set(x,y,tool==='sand'?SAND:tool==='oil'?OIL:tool==='gas'?GAS:WATER,tool==='gas'?255:0);counts[tool]--}}
+ upd()}
+function render(){const d=img.data;
+ for(let i=0;i<W*H;i++){const t=grid[i],p=i*4;let c;
+  switch(t){case 0:c=[15,23,42];break;case 1:c=[71,85,105];break;case 2:c=[234,197,96];break;case 3:c=[56,189,248];break;
+  case 4:c=Math.random()<.5?[255,23,68]:[213,0,249];break;case 5:c=[255,255,255];break;case 7:c=[217,119,6];break;case 12:c=[217,150,70];break;case 13:c=[190,140,80];break;case 15:c=[250,204,21];break;case 16:c=((((i%W)+(i/W|0))>>1)&1)?[148,163,184]:[100,116,139];break;case 14:c=((((i%W)>>1)+((i/W|0)>>1))&1)?[236,72,153]:[251,207,232];break;case 11:c=((((i%W)+beltDir*(Date.now()>>7))&3)<2)?[148,163,184]:[71,85,105];break;case 9:c=[134,239,172];break;case 10:c=[133,120,110];break;case 8:c=Math.random()<.5?[253,224,71]:[249,115,22];break;default:c=[146,78,30]}
+  d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255}
+ ctx.putImageData(img,0,0);
+ ctx.fillStyle='#047857';ctx.fillRect(door.x,door.y,door.w,door.h);ctx.strokeStyle='#6ee7b7';ctx.lineWidth=1;ctx.strokeRect(door.x+.5,door.y+.5,door.w-1,door.h-1);
+ ctx.fillStyle='#065f46';ctx.fillRect(door.x-2,door.y-8,door.w+4,7);ctx.fillStyle='#ecfdf5';ctx.font='bold 5px monospace';ctx.textAlign='center';ctx.fillText('EXIT',door.x+door.w/2,door.y-3);
+ m.tilt=(m.tilt||0)*.85+Math.atan2(-m.nx,1)*-.15*(m.sl||m.vx!==0?1:0);if(plate){const p=plate,k=Math.min(1,(p.n||0)/p.need);ctx.fillStyle='rgba(250,204,21,.25)';ctx.fillRect(p.x,p.y+p.h*(1-k),p.w,p.h*k);ctx.strokeStyle='#facc15';ctx.setLineDash([2,1]);ctx.strokeRect(p.x+.5,p.y+.5,p.w-1,p.h-1);ctx.setLineDash([])}
+ for(const z of nfl()){ctx.fillStyle='rgba(244,63,94,.13)';ctx.fillRect(z.x,z.y,z.w,z.h);ctx.strokeStyle='rgba(244,63,94,.5)';ctx.setLineDash([2,2]);ctx.strokeRect(z.x+.5,z.y+.5,z.w-1,z.h-1);ctx.setLineDash([])}
+ ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.tilt);ctx.fillStyle='#16a34a';ctx.beginPath();ctx.ellipse(0,0,RX,RY,0,0,7);ctx.fill();
+ ctx.strokeStyle='#052e16';ctx.beginPath();for(const o of[-2.4,0,2.4]){ctx.moveTo(o,-RY*Math.sqrt(1-o*o/(RX*RX))+.6);ctx.quadraticCurveTo(o*1.3,0,o,RY*Math.sqrt(1-o*o/(RX*RX))-.6)}ctx.stroke();ctx.restore()
+ for(const e of fx){ctx.globalAlpha=1-e.t/18;ctx.fillStyle=e.t<6?'#fff7ae':'#fb923c';ctx.beginPath();ctx.arc(e.x,e.y,2+e.t*.9,0,7);ctx.fill()}ctx.globalAlpha=1}
+function tick(){paint();stepPlate();stepWheel();stepSee();stepCA();stepMelon();for(const e of fx)e.t++;fx=fx.filter(e=>e.t<18)}
+function ptr(e){const r=canvas.getBoundingClientRect();px=(e.clientX-r.left)/r.width*W;py=(e.clientY-r.top)/r.height*H}
+function size(){const w=$('wrap'),s=Math.min((w.clientWidth-12)/W,(w.clientHeight-12)/H);canvas.style.width=W*s+'px';canvas.style.height=H*s+'px'}
+canvas.addEventListener('pointerdown',e=>{drawing=true;ptr(e);fireCd=0;$('hint').style.display='none';try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(drawing)ptr(e)});
+window.addEventListener('pointerup',()=>drawing=false);
+document.querySelectorAll('.t').forEach(b=>b.onclick=()=>{tool=b.dataset.t;document.querySelectorAll('.t').forEach(o=>o.classList.toggle('on',o===b))});
+const AREAS=[{n:'Iniciación',i:'🌱',L:[0,1,6,3,4,7,9,17,11,19]},{n:'El circo',i:'🎪',L:[23,24,25]},{n:'El frío',i:'❄️',L:[]},{n:'El calor',i:'🌋',L:[]},{n:'El futuro',i:'🚀',L:[]}];
+let curA=0,nxT=-1;
+const areaOf=i=>AREAS.findIndex(a=>a.L.includes(i));
+function menu(){$('ov').classList.remove('show');const g=$('grid');g.innerHTML='';$('mt').textContent='Elige un área';
+ AREAS.forEach((A,k)=>{const b=document.createElement('button');const d=A.L.filter(i=>done.includes(i)).length;b.className='lv area'+(A.L.length?'':' off');
+  b.innerHTML='<span class="ai">'+A.i+'</span><span><b>'+k+'. '+A.n+'</b><small>'+(A.L.length?d+' / '+A.L.length+' niveles':'Próximamente')+'</small></span>';
+  if(A.L.length)b.onclick=()=>openArea(k);g.appendChild(b)});
+ const rb=document.createElement('button');rb.className='lv area';rb.innerHTML='<span class="ai">📖</span><span><b>Reglas básicas</b><small>Cómo se comporta cada elemento</small></span>';rb.onclick=showRules;g.appendChild(rb);$('menu').classList.add('show')}
+function showRules(){const g=$('grid');g.innerHTML='';$('mt').textContent='📖 Reglas básicas';const bk=document.createElement('button');bk.className='lv back';bk.textContent='← Áreas';bk.onclick=menu;g.appendChild(bk);const d=document.createElement('div');d.className='rules';d.innerHTML='<b>Objetivo:</b> lleva el melón hasta la salida.<br><b>Melón:</b> solo se mueve por la gravedad, por las pendientes y por lo que lo empuja. En plano no avanza solo.<br><b>⏳ Arena:</b> cae y se apila. Rellena huecos, hace puentes y, si cae a su lado, lo empuja.<br><b>💧 Agua:</b> el melón siempre flota en ella. Un suelo mojado resbala, pero el agua nunca lo impulsa. Apaga el fuego.<br><b>🔥 Chispa:</b> quema la madera. Sobre agua la convierte en vapor.<br><b>♨ Vapor:</b> sube y se queda bajo el techo un rato.<br><b>🛢 Aceite:</b> flota sobre el agua y arde. Ardiendo sobre agua explota y lanza al melón.<br><b>💨 Gas:</b> sube y al arder explota: rompe madera y roca frágil.<br><b>🎪 Colchonetas:</b> todas lanzan al melón con la misma fuerza, en la dirección de su superficie.<br><b>⚙ Mecanismos:</b> la noria gira, el balancín vuelca con el peso, el balancín vuelca con el peso; si es catapulta, además lanza al melón siempre con la misma fuerza.';g.appendChild(d)}
+function openArea(k){curA=k;const A=AREAS[k],g=$('grid');g.innerHTML='';$('mt').textContent=A.i+' '+A.n;
+ const bk=document.createElement('button');bk.className='lv back';bk.textContent='← Áreas';bk.onclick=menu;g.appendChild(bk);
+ A.L.forEach((i,j)=>{const b=document.createElement('button');b.className='lv'+(done.includes(i)?' done':'')+(i===lvl?' cur':'');b.innerHTML='<b>'+(j+1)+'</b>'+NAMES[i]+(done.includes(i)?' ✓':'');b.onclick=()=>{$('menu').classList.remove('show');loadLevel(i)};g.appendChild(b)})}
+$('play').onclick=()=>{$('cover').classList.add('hide');menu()};
+$('mn').onclick=menu;$('mc').onclick=()=>$('menu').classList.remove('show');
+$('rs').onclick=()=>loadLevel(lvl);$('nx').onclick=()=>{if(nxT<0)menu();else loadLevel(nxT)};
+addEventListener('resize',size);
+let last=0,acc=0;
+function loop(t){acc+=Math.min(100,t-last);last=t;while(acc>=16.67){tick();acc-=16.67}render();requestAnimationFrame(loop)}
+loadLevel(0);size();requestAnimationFrame(t=>{last=t;loop(t)});
+</script></body></html>
