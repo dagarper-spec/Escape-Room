@@ -2,7 +2,7 @@
 const assert = require('assert');
 const CFG = require('../src/core/config.js');
 const { buildRoom } = require('../src/world/room.js');
-const { createMelon, stepMelon } = require('../src/physics/melon.js');
+const { createMelon, stepMelon, push } = require('../src/physics/melon.js');
 
 function run(pose, over = {}, seconds = 12) {
   const cfg = { ...CFG, mode: 'tumble', ...over }, room = buildRoom(cfg);
@@ -65,5 +65,24 @@ for (const deg of [0, 3, 6, 12, 18, 30]) {
   }
   assert(face > 0.8 && m.asleep, 'girando: debe rodar de frente y acabar parado');
   console.log(`girando: ${face.toFixed(1)} s de frente`);
+}
+// Girando: al dar la vuelta en la rampa no hace la peonza, y nunca se ve un óvalo torcido.
+{
+  const cfg = { ...CFG, mode: 'spin' }, room = buildRoom(cfg);
+  for (const force of [60, 90, 120]) {
+    const m = createMelon(100, cfg.floor - 8 / cfg.ratio - 0.01, 0, cfg);
+    push(m, m.x, m.y, -force, 0);
+    let turns = 0, last = -1, crooked = 0;
+    for (let i = 0; i < 4000; i++) {
+      stepMelon(m, room.segments, cfg);
+      const dir = Math.sign(m.vx);
+      if (m.x < 70 && last < 0 && dir > 0) { turns++; assert(m.phase === 'face', `peonza al dar la vuelta (${force}): ${m.phase}`); }
+      if (dir) last = dir;
+      if (Math.abs(Math.cos(m.yaw)) > 0.4 && Math.abs(Math.sin(m.face / 2)) > 0.1) crooked++;
+    }
+    assert(turns && m.asleep && m.phase === 'oval', 'debe dar la vuelta y acabar en óvalo');
+    assert(crooked === 0, `óvalo torcido: ${crooked} pasos`);
+    console.log(`vuelta en rampa con empujón ${force}: bien`);
+  }
 }
 console.log('OK');
