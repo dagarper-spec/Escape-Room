@@ -32,4 +32,5 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 1. Melón solo en una sala con rampa: que ruede y repose bien. **Hecho**: forma 1,40, modo mixto (los demás en `archivo/movimientos/`).
 2. Arena. **Hecho.** Cae y se apila; el melón se apoya en la que está asentada y los granos en movimiento lo empujan.
 3. Agua, fuego y madera, hechos. Vapor **(en pruebas)**.
-4. Niveles y gráficos finales.
+4. Fábrica de niveles **(en pruebas)**: trazos de piedra y madera, elementos, melón, salida y lo que puede gastar el jugador. Los niveles aprobados van a `levels/levels.js`.
+5. Gráficos (antes de publicar niveles) y objetos nuevos según los pida cada nivel: colchoneta, aspa, noria.

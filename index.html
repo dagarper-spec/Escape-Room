@@ -3,26 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sala del melón</title>
+<title>Melon Escape</title>
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 <main>
-<h1>Sala del melón <span id="state"></span></h1>
-<canvas id="game"></canvas>
-<div class="buttons tools"><button id="tool-sand">⏳ Arena</button><button id="tool-water">💧 Agua</button><button id="tool-wood">🪵 Madera</button><button id="tool-fire">🔥 Fuego</button><button id="tool-steam">💨 Vapor</button><button id="tool-erase">Borrar</button><button id="tool-push">Empujar</button></div>
-<div class="buttons"><button id="on-ramp">Soltar en rampa</button><button id="lying">Tumbado</button><button id="tip">De punta</button></div>
-<label>Rampa <input id="ramp" type="range" min="0" max="30" step="1"><span id="ramp-v"></span></label>
-<label>Forma <input id="ratio" type="range" min="1.05" max="1.6" step="0.05"><span id="ratio-v"></span></label>
-<label>Rozamiento <input id="friction" type="range" min="0.05" max="1" step="0.05"><span id="friction-v"></span></label>
-<p>Dibuja con el dedo arena, agua, madera, fuego o vapor. La madera no cae hasta que arde. Al cambiar la posición del melón o la rampa, se borra todo.</p>
+<div class="cover">
+<h1>Melon Escape</h1>
+<canvas id="hero" width="96" height="72" aria-hidden="true"></canvas>
+<a class="big" href="niveles.html">▶ Niveles</a>
+<a class="big" href="fabrica.html">🛠 Fábrica</a>
+<a class="big" href="sala.html">🍈 Sala del melón</a>
+</div>
 </main>
 <script src="src/core/config.js"></script>
-<script src="src/world/room.js"></script>
-<script src="src/world/sand.js"></script>
-<script src="src/physics/melon.js"></script>
 <script src="src/render/render.js"></script>
-<script src="src/input/controls.js"></script>
-<script src="src/main.js"></script>
+<script>
+// El melón de la portada, con el mismo dibujo que en el juego.
+document.getElementById('hero').getContext('2d').drawImage(makeSprites(16, 16 / CONFIG.ratio)[0], 0, 2, 96, 68);
+</script>
 </body>
 </html>

@@ -14,7 +14,7 @@ function createMelon(x, y, angle, cfg) {
     invMass: 1, invI: 4 / (a * a + b * b),
     still: 0, asleep: false,
     // contactos reservados de antemano (sin crear objetos en cada paso)
-    contacts: Array.from({ length: 8 }, () => ({ rx: 0, ry: 0, nx: 0, ny: 0, depth: 0, jn: 0, jt: 0, bounce: 0 })),
+    contacts: Array.from({ length: 16 }, () => ({ rx: 0, ry: 0, nx: 0, ny: 0, depth: 0, jn: 0, jt: 0, bounce: 0 })),
     count: 0,
   };
 }
@@ -29,6 +29,7 @@ function findContacts(m, segments) {
   m.count = 0;
   const off = halfLength(m) - m.b, ax = Math.cos(m.angle) * off, ay = Math.sin(m.angle) * off;
   for (const g of segments) {
+    if (g.r) { strokeContacts(m, g, ax, ay); continue; }
     for (let end = -1; end <= 1; end += 2) {
       if (m.count === m.contacts.length) return;
       const cx = m.x + ax * end, cy = m.y + ay * end;
@@ -39,6 +40,21 @@ function findContacts(m, segments) {
       k.rx = cx - g.nx * m.b - m.x; k.ry = cy - g.ny * m.b - m.y;
       k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0; k.sand = false;
     }
+  }
+}
+
+// Trazo dibujado: tiene grosor, sostiene por cualquier lado y por las puntas.
+function strokeContacts(m, g, ax, ay) {
+  for (let end = -1; end <= 1; end++) {
+    if (m.count === m.contacts.length) return;
+    const cx = m.x + ax * end, cy = m.y + ay * end;
+    const t = Math.max(0, Math.min(g.len, (cx - g.x0) * g.tx + (cy - g.y0) * g.ty));
+    const dx = cx - g.x0 - g.tx * t, dy = cy - g.y0 - g.ty * t, d = Math.hypot(dx, dy);
+    const depth = m.b + g.r - d;
+    if (depth < -0.05 || d < 0.01) continue;
+    const k = m.contacts[m.count++];
+    k.nx = dx / d; k.ny = dy / d; k.depth = Math.min(depth, m.b * 1.5);
+    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = false;
   }
 }
 

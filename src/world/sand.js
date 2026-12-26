@@ -23,7 +23,11 @@ function createSand(cfg) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const cx = x + 0.5, cy = y + 0.5;
       const ramp = cfg.rampDeg > 0 && cx < cfg.wall + cfg.rampRun && cy > room.rampTop + (cx - cfg.wall) * slope;
-      solid[y * W + x] = cy > cfg.floor || cx < cfg.wall || cx > W - cfg.wall || ramp ? 1 : 0;
+      const stroke = (room.strokes || []).some(g => {
+        const t = Math.max(0, Math.min(g.len, (cx - g.x0) * g.tx + (cy - g.y0) * g.ty));
+        return Math.hypot(cx - g.x0 - g.tx * t, cy - g.y0 - g.ty * t) <= g.r;
+      });
+      solid[y * W + x] = cy > cfg.floor || cx < cfg.wall || cx > W - cfg.wall || ramp || stroke ? 1 : 0;
     }
   }
 
@@ -210,7 +214,7 @@ function createSand(cfg) {
         if (x < 0 || x >= W) continue;
         for (let y = top; y <= bottom; y++) {
           const i = y * W + x;
-          if (cells[i] === STEAM || (isWood(cells[i]) && y < m.y)) continue; // bajo una tapa sigue habiendo agua
+          if (cells[i] === STEAM || ((isWood(cells[i]) || solid[i]) && y < m.y)) continue; // bajo una tapa sigue habiendo agua
           if (solid[i] || isSand(cells[i]) || isWood(cells[i])) break;
           if (cells[i] === WATER && !free(i + W)) { // una gota suelta en el aire no cuenta
             sum += y; found++;
@@ -337,24 +341,40 @@ function createSand(cfg) {
   }
 
   const DENSITY = { sand: 0.12, water: 0.25, wood: 1, fire: 0.08, steam: 0.12 };
-  function paint(px, py, radius, m, half, type = 'sand') {
+  // Coloca de golpe el material dibujado en un nivel.
+  function load(data) {
+    for (let i = 0; i < N; i++) {
+      const c = solid[i] ? 0 : data[i];
+      cells[i] = c; moving[i] = flow[i] = 0; anchored[i] = isWood(c) ? 1 : 0;
+      if (c === BURNING) ignite(i);
+      if (c === FIRE) flame(i);
+      if (c === STEAM) boil(i);
+    }
+  }
+
+  // Pinta con el dedo; como mucho "max" celdas. Devuelve cuántas ha gastado.
+  function paint(px, py, radius, m, half, type = 'sand', max = Infinity) {
     place(m, half);
+    let used = 0;
     for (let y = Math.floor(py - radius); y <= py + radius; y++) {
       for (let x = Math.floor(px - radius); x <= px + radius; x++) {
+        if (used >= max) return used;
         if (x < 0 || x >= W || y < 0 || y >= H || Math.hypot(x + 0.5 - px, y + 0.5 - py) > radius) continue;
         const i = y * W + x;
-        if (type === 'fire' && cells[i] === WOOD) { if (Math.random() < 0.05) ignite(i); continue; }
-        if (type === 'fire' && cells[i] === WATER) { if (Math.random() < 0.03) boil(i); continue; } // hervir
+        if (type === 'fire' && cells[i] === WOOD) { if (Math.random() < 0.05) { ignite(i); used++; } continue; }
+        if (type === 'fire' && cells[i] === WATER) { if (Math.random() < 0.03) { boil(i); used++; } continue; } // hervir
         if (!free(i) || Math.random() > DENSITY[type]) continue;
         // el vapor es un chorro: también entra por debajo del melón
-        if (type === 'steam') { if (y + 0.5 > m.y || distance(x + 0.5, y + 0.5) >= body.r) boil(i); continue; }
-        if (type === 'fire') { flame(i); continue; }
+        if (type === 'steam') { if (y + 0.5 > m.y || distance(x + 0.5, y + 0.5) >= body.r) { boil(i); used++; } continue; }
+        if (type === 'fire') { flame(i); used++; continue; }
         if (distance(x + 0.5, y + 0.5) < body.r + (type === 'wood' ? 0.5 : 0)) continue;
         flow[i] = 0;
-                if (type === 'wood') { cells[i] = WOOD; anchored[i] = 1; moving[i] = 0; continue; }
+                used++;
+        if (type === 'wood') { cells[i] = WOOD; anchored[i] = 1; moving[i] = 0; continue; }
         cells[i] = type === 'water' ? WATER : 1 + (Math.random() * 3 | 0); moving[i] = 1; anchored[i] = 0;
       }
     }
+    return used;
   }
 
   function erase(px, py, radius) {
@@ -366,6 +386,6 @@ function createSand(cfg) {
     }
   }
 
-  return { W, H, cells, reset, step, displace, contacts, around, water, steam, paint, erase };
+  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase };
 }
 if (typeof module !== 'undefined') module.exports = { createSand };

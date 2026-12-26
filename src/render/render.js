@@ -60,6 +60,22 @@ function drawSand(ctx, sand) {
   ctx.drawImage(sandCanvas, 0, 0);
 }
 
+function drawStrokes(ctx, strokes) {
+  if (!strokes) return;
+  ctx.strokeStyle = '#64748b'; ctx.lineCap = 'round';
+  for (const g of strokes) {
+    ctx.lineWidth = g.r * 2;
+    ctx.beginPath(); ctx.moveTo(g.x0, g.y0); ctx.lineTo(g.x1, g.y1); ctx.stroke();
+  }
+}
+
+// La salida: un aro que late.
+function drawExit(ctx, exit) {
+  const beat = Math.sin(Date.now() / 250);
+  ctx.lineWidth = 1.2; ctx.strokeStyle = '#facc15'; ctx.fillStyle = 'rgba(250,204,21,.18)';
+  ctx.beginPath(); ctx.arc(exit.x, exit.y, 7 + beat * 0.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+
 function drawScene(ctx, room, melon, sprites, cfg, sand) {
   const { width: W, height: H, floor: F, wall: w } = cfg;
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -74,6 +90,8 @@ function drawScene(ctx, room, melon, sprites, cfg, sand) {
     ctx.moveTo(w, room.rampTop); ctx.lineTo(w + cfg.rampRun, F); ctx.lineTo(w, F);
     ctx.fill();
   }
+  drawStrokes(ctx, room.strokes);
+  if (room.exit) drawExit(ctx, room.exit);
   drawSand(ctx, sand);
   const turn = melon.yaw / (Math.PI * 2);
   const sprite = sprites[Math.round((turn - Math.floor(turn)) * FRAMES) % FRAMES];
