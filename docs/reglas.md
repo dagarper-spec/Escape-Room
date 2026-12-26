@@ -6,7 +6,7 @@ El juego se construye desde cero, poco a poco. `prototype/` es solo una cantera 
 1. Es un melón y **está quieto**. Nunca se mueve por sí mismo.
 2. Solo le afecta lo externo: la gravedad, los elementos y las mecánicas.
 3. En reposo y sin cambios a su alrededor, no tiembla ni se desliza.
-4. Es un óvalo con peso y ángulo, como un balón de rugby: rueda de punta a punta.
+4. Es un óvalo con peso y ángulo, como un balón de rugby: hace la peonza al arrancar y al frenar, y rueda de frente en marcha.
 
 ## Los elementos (idea tomada de Noita)
 Cada celda es un material con reglas cortas. Se calcula de abajo arriba.
@@ -24,7 +24,7 @@ Los bloques activos de 64×64 se dejan para cuando el mapa crezca.
 Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondos por área.
 
 ## Plan
-1. Melón solo en una sala con rampa: que ruede y repose bien. **(en curso)** Forma 1,40 y rozamiento 0,70; comparando «mixto», «girando», «peonza», «de lado» y «tumbos».
-2. Arena.
+1. Melón solo en una sala con rampa: que ruede y repose bien. **Hecho**: forma 1,40, modo mixto (los demás en `archivo/movimientos/`).
+2. Arena. **(siguiente)**
 3. Agua, fuego y vapor, de uno en uno.
 4. Niveles y gráficos finales.

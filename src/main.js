@@ -19,8 +19,7 @@
         y = app.room.rampTop - a - 2;
       }
       app.melon = createMelon(x, y, angle, CONFIG);
-      const { a: ma, b: mb, spin, wheel } = app.melon;
-      app.sprites = spin ? makeSpinSprites(ma, mb, !wheel) : makeSprites(ma, mb);
+      app.sprites = makeSprites(app.melon.a, app.melon.b);
     },
   };
   app.reset('ramp');

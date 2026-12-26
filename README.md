@@ -13,4 +13,5 @@ Puzle de físicas con arena, agua y fuego. Se construye poco a poco desde cero: 
 | `src/render/` | Dibujo |
 | `src/input/` | Controles de prueba |
 | `tests/` | `node tests/melon.test.js` |
+| `archivo/movimientos/` | Modos de movimiento guardados |
 | `prototype/` | Prototipo original, solo de referencia |
