@@ -1,8 +1,15 @@
 // Solo dibuja: lee el estado y no lo modifica.
 const SCALE = 6;
 
-// Sprite pixel art del melón, generado una vez con la proporción actual.
-function makeSprite(a, b) {
+const FRAMES = 32;
+
+// Fotogramas del giro sobre el eje largo, generados una vez por forma.
+function makeSprites(a, b) {
+  return Array.from({ length: FRAMES }, (_, i) => makeSprite(a, b, i / FRAMES * Math.PI * 2));
+}
+
+// Sprite pixel art del melón visto con un giro 'phase' sobre su eje largo.
+function makeSprite(a, b, phase) {
   const px = 3; // píxeles de sprite por unidad de mundo
   const w = Math.ceil(a * 2 * px), h = Math.ceil(b * 2 * px);
   const cv = document.createElement('canvas');
@@ -12,8 +19,11 @@ function makeSprite(a, b) {
     const u = (x + 0.5) / w * 2 - 1, v = (y + 0.5) / h * 2 - 1, q = u * u + v * v;
     if (q > 1) continue;
     const band = v / Math.sqrt(Math.max(0.05, 1 - u * u));
-    const stripe = Math.sin(band * 9 + Math.sin(u * 14) * 0.7) > 0.45;
+    const lat = Math.asin(Math.max(-1, Math.min(1, band))) - phase; // posición en la piel
+    const stripe = Math.sin(lat * 6 + Math.sin(u * 14) * 0.7) > 0.45;
     let color = stripe ? '#14532d' : '#22a04a';
+    // mancha amarilla (donde apoyó en el huerto): deja ver el giro
+    if (Math.cos(lat - 2) > 0.8 && Math.abs(u + 0.05) < 0.4) color = '#d9c55a';
     if (q > 0.84) color = '#0b3a1e';
     else if ((u + 0.35) ** 2 + (v + 0.45) ** 2 < 0.07) color = stripe ? '#3f8f52' : '#86efac';
     if (u > 0.9 && Math.abs(v) < 0.18) color = '#c9a227'; // rabito: se ve qué punta es
@@ -22,7 +32,7 @@ function makeSprite(a, b) {
   return cv;
 }
 
-function drawScene(ctx, room, melon, sprite, cfg) {
+function drawScene(ctx, room, melon, sprites, cfg) {
   const { width: W, height: H, floor: F, wall: w } = cfg;
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -36,6 +46,8 @@ function drawScene(ctx, room, melon, sprite, cfg) {
     ctx.moveTo(w, room.rampTop); ctx.lineTo(w + cfg.rampRun, F); ctx.lineTo(w, F);
     ctx.fill();
   }
+  const turn = melon.roll / (Math.PI * 2);
+  const sprite = sprites[Math.floor((turn - Math.floor(turn)) * FRAMES)];
   ctx.save();
   ctx.translate(melon.x, melon.y);
   ctx.rotate(melon.angle);

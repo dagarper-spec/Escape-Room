@@ -3,6 +3,7 @@ function createMelon(x, y, angle, cfg) {
   const a = cfg.melonSize, b = a / cfg.ratio;
   return {
     x, y, angle, vx: 0, vy: 0, w: 0, a, b,
+    side: cfg.mode === 'side', roll: 0, // roll: giro sobre el eje largo
     invMass: 1, invI: 4 / (a * a + b * b),
     still: 0, asleep: false,
     // contactos reservados de antemano (sin crear objetos en cada paso)
@@ -34,6 +35,41 @@ function findContacts(m, segments) {
     k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0;
     m.count++;
   }
+}
+
+// De lado: dos círculos a lo largo del eje, para que se tumbe siguiendo el suelo.
+function findSideContacts(m, segments) {
+  m.count = 0;
+  const off = m.a - m.b, ax = Math.cos(m.angle) * off, ay = Math.sin(m.angle) * off;
+  for (const g of segments) {
+    for (let end = -1; end <= 1; end += 2) {
+      if (m.count === m.contacts.length) return;
+      const cx = m.x + ax * end, cy = m.y + ay * end;
+      const depth = m.b - ((cx - g.x0) * g.nx + (cy - g.y0) * g.ny);
+      const along = (cx - g.x0) * g.tx + (cy - g.y0) * g.ty;
+      if (depth < -0.05 || depth > m.b * 1.5 || along < 0 || along > g.len) continue;
+      const k = m.contacts[m.count++];
+      k.rx = cx - g.nx * m.b - m.x; k.ry = cy - g.ny * m.b - m.y;
+      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0;
+    }
+  }
+}
+
+// Rodar sobre el eje largo: solo dos tercios de la gravedad aceleran (como un cilindro).
+function rollSideways(m, cfg) {
+  let nx = 0, ny = 0;
+  for (let i = 0; i < m.count; i++) { nx += m.contacts[i].nx; ny += m.contacts[i].ny; }
+  const len = Math.hypot(nx, ny);
+  if (!len) return;
+  nx /= len; ny /= len;
+  const tx = -ny, ty = nx, dt = cfg.step;
+  let v = m.vx * tx + m.vy * ty;
+  const pull = cfg.gravity * ty;
+  // con poco rozamiento no llega a rodar del todo y resbala más
+  v -= Math.sign(pull) * Math.min(Math.abs(pull) / 3, cfg.friction * cfg.gravity * Math.abs(ny)) * dt;
+  v -= Math.sign(v) * Math.min(Math.abs(v), cfg.rollResist * cfg.gravity * dt);
+  const d = v - (m.vx * tx + m.vy * ty);
+  m.vx += tx * d; m.vy += ty * d;
 }
 
 function applyImpulse(m, k, ix, iy) {
@@ -78,7 +114,7 @@ function stepMelon(m, segments, cfg) {
   if (m.asleep) return;
   const dt = cfg.step;
   m.vy += cfg.gravity * dt;
-  findContacts(m, segments);
+  if (m.side) findSideContacts(m, segments); else findContacts(m, segments);
 
   for (let i = 0; i < m.count; i++) {
     const k = m.contacts[i], vn = speedAt(m, k, k.nx, k.ny);
@@ -92,12 +128,18 @@ function stepMelon(m, segments, cfg) {
       j = jn - k.jn; k.jn = jn;
       applyImpulse(m, k, k.nx * j, k.ny * j);
 
+      if (m.side) continue; // el agarre lo resuelve rollSideways
       const max = cfg.friction * k.jn;
       j = -speedAt(m, k, tx, ty) * effectiveMass(m, k, tx, ty);
       const jt = Math.max(-max, Math.min(max, k.jt + j));
       j = jt - k.jt; k.jt = jt;
       applyImpulse(m, k, tx * j, ty * j);
     }
+  }
+
+  if (m.side) {
+    rollSideways(m, cfg);
+    m.roll += (m.vx * Math.cos(m.angle) + m.vy * Math.sin(m.angle)) / m.b * dt;
   }
 
   m.x += m.vx * dt;
@@ -112,7 +154,10 @@ function stepMelon(m, segments, cfg) {
   }
 
   // cuanto más despacio, más frena: así el balanceo se apaga pronto
-  if (m.count) { m.w *= Math.abs(m.w) < 2.5 ? 0.985 : 0.997; m.vx *= 0.999; }
+  if (m.count) {
+    m.w *= m.side ? 0.97 : Math.abs(m.w) < 2.5 ? 0.985 : 0.997;
+    if (!m.side) m.vx *= 0.999;
+  }
 
   // Reposo: tras medio segundo casi sin moverse, se queda clavado.
   const slow = isBalanced(m) && Math.hypot(m.vx, m.vy) < 1.5 && Math.abs(m.w) < 0.12;

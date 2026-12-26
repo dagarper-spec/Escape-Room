@@ -19,7 +19,7 @@
         y = app.room.rampTop - a - 2;
       }
       app.melon = createMelon(x, y, angle, CONFIG);
-      app.sprite = makeSprite(app.melon.a, app.melon.b);
+      app.sprites = makeSprites(app.melon.a, app.melon.b);
     },
   };
   app.reset('ramp');
@@ -30,7 +30,7 @@
     if (last !== null) acc += Math.min(0.1, (now - last) / 1000);
     last = now;
     for (; acc >= CONFIG.step; acc -= CONFIG.step) stepMelon(app.melon, app.room.segments, CONFIG);
-    drawScene(ctx, app.room, app.melon, app.sprite, CONFIG);
+    drawScene(ctx, app.room, app.melon, app.sprites, CONFIG);
     state.textContent = app.melon.asleep ? 'En reposo' : 'Moviéndose';
     requestAnimationFrame(loop);
   }

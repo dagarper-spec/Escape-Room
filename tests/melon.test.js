@@ -5,7 +5,7 @@ const { buildRoom } = require('../src/world/room.js');
 const { createMelon, stepMelon } = require('../src/physics/melon.js');
 
 function run(pose, over = {}, seconds = 12) {
-  const cfg = { ...CFG, ...over }, room = buildRoom(cfg);
+  const cfg = { ...CFG, mode: 'tumble', ...over }, room = buildRoom(cfg);
   const a = cfg.melonSize, b = a / cfg.ratio;
   const m = pose === 'ramp' ? createMelon(cfg.wall + a + 6, room.rampTop - a - 2, 0, cfg)
     : pose === 'tip' ? createMelon(100, cfg.floor - a - 0.01, -1.5, cfg)
@@ -28,5 +28,17 @@ for (const deg of [0, 6, 12, 18, 24, 30]) for (const ratio of [1.05, 1.25, 1.6])
   const r = run('ramp', { rampDeg: deg, ratio }, 25);
   assert(r.low < CFG.floor, 'atraviesa el suelo');
   console.log(`rampa ${deg}° forma ${ratio}: x=${r.m.x.toFixed(1)} giro=${(r.turn * 180 / Math.PI).toFixed(0)}° reposo=${r.m.asleep}`);
+}
+// De lado: se tumba siguiendo el suelo, no da volteretas y acaba parado.
+const side = { mode: 'side' };
+const flat = run('lying', side);
+assert(flat.m.asleep && Math.abs(flat.dx) < 0.01, 'de lado y tumbado debe quedarse quieto');
+const up = run('tip', side);
+assert(up.m.asleep && Math.abs(Math.sin(up.m.angle)) < 0.05, 'de lado: de punta debe acabar tumbado');
+for (const deg of [0, 3, 6, 12, 18, 30]) {
+  const r = run('ramp', { ...side, rampDeg: deg }, 25);
+  assert(r.low < CFG.floor && r.m.asleep, 'de lado: atraviesa o no reposa');
+  assert(Math.abs(r.turn) < Math.PI / 2, 'de lado: no debe voltear');
+  console.log(`de lado ${deg}°: x=${r.m.x.toFixed(1)} inclinación final=${(r.m.angle * 180 / Math.PI).toFixed(1)}°`);
 }
 console.log('OK');
