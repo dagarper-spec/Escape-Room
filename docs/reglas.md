@@ -20,8 +20,8 @@ Cada celda es un material con reglas cortas. Se calcula de abajo arriba.
 | Arena | Cae si abajo está libre; si no, prueba las dos diagonales. Forma montículos. |
 | Agua | Cae; si no puede, se desplaza a los lados hasta nivelarse. Se hunde bajo el aceite. |
 | Madera | No cae. Sujeta melón, arena y agua hasta que arde. |
-| Fuego | Elige un vecino al azar y prende la madera. El agua lo apaga (con el vapor, la convertirá en vapor). El melón no se quema. |
-| Vapor | Como el agua, pero hacia arriba. |
+| Fuego | Elige un vecino al azar y prende la madera. El agua lo apaga y se vuelve vapor. El melón no se quema. |
+| Vapor | Como el agua, pero hacia arriba. Atraviesa el agua, levanta el melón si se junta debajo y al rato se condensa. |
 
 Los bloques activos de 64×64 se dejan para cuando el mapa crezca.
 
@@ -31,5 +31,5 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 ## Plan
 1. Melón solo en una sala con rampa: que ruede y repose bien. **Hecho**: forma 1,40, modo mixto (los demás en `archivo/movimientos/`).
 2. Arena. **Hecho.** Cae y se apila; el melón se apoya en la que está asentada y los granos en movimiento lo empujan.
-3. Agua, hecha. Fuego y madera **(en pruebas)**. Vapor, pendiente.
+3. Agua, fuego y madera, hechos. Vapor **(en pruebas)**.
 4. Niveles y gráficos finales.

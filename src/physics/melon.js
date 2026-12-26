@@ -8,6 +8,7 @@ function createMelon(x, y, angle, cfg) {
     phase: 'oval', // oval (parado) → intro → face → brake → oval
     target: 0, dir: 1, yawSpeed: 0, brakeSpeed: 0,
     wet: 0, surface: 1e9, restWet: 0, // parte sumergida y altura del agua
+    puff: 0, // empuje del vapor (0 a 1)
     pinned: false, pinTime: 0, pinX: x, pinY: y, pinSand: 0, sawLeft: false, sawRight: false, shake: 0, // encajado
     slowTime: 0, stuckTime: 0, stuckX: x, stuckY: y,
     invMass: 1, invI: 4 / (a * a + b * b),
@@ -242,6 +243,18 @@ function float(m, sand, cfg) {
   }
 }
 
+// El vapor que se junta debajo lo levanta y lo aparta un poco hacia el otro lado.
+function lift(m, sand, cfg) {
+  const jet = sand.steam(m, halfLength(m)), dt = cfg.step;
+  m.puff += (jet.lift - m.puff) * Math.min(1, 10 * dt);
+  if (m.puff < 0.02) { m.puff = 0; return; }
+  if ((m.asleep || m.pinned) && m.puff * cfg.steamLift > 1) wake(m);
+  if (m.asleep || m.pinned) return;
+  m.vy -= cfg.gravity * cfg.steamLift * m.puff * dt;
+  m.vx -= cfg.gravity * 0.3 * jet.side * m.puff * dt;
+  m.vy *= Math.max(0, 1 - 6 * m.puff * dt); // sube con calma, no sale disparado
+}
+
 // Todo lo que toca ahora: la sala y, si la hay, la arena asentada.
 function touch(m, segments, sand) {
   findContacts(m, segments);
@@ -250,6 +263,7 @@ function touch(m, segments, sand) {
 
 // Un paso fijo: gravedad, choques, rodadura, avance y reposo.
 function stepMelon(m, segments, cfg, sand) {
+  if (sand && (m.asleep || m.pinned)) lift(m, sand, cfg);
   if (sand && (m.asleep || m.pinned)) { // si cambia el nivel del agua, despierta
     const under = sand.water(m, halfLength(m));
     if (Math.abs(under - m.restWet) > 0.08) { m.wet = m.restWet; wake(m); }
@@ -265,7 +279,7 @@ function stepMelon(m, segments, cfg, sand) {
   const dt = cfg.step;
   m.vy += cfg.gravity * dt;
   touch(m, segments, sand);
-  if (sand) float(m, sand, cfg);
+  if (sand) { float(m, sand, cfg); lift(m, sand, cfg); }
 
   for (let i = 0; i < m.count; i++) {
     const k = m.contacts[i], vn = speedAt(m, k, k.nx, k.ny);

@@ -20,6 +20,8 @@ const CONFIG = {
   waterPush: 0.2,         // empujón de cada gota que cae sobre el melón
   buoyancy: 1.7,          // flotación: >1 flota; cuanto más, más asoma
   waterDrag: 3,           // el agua frena
+  steamLift: 1.4,         // fuerza del vapor: >1 levanta el melón
+  steamFull: 14,          // celdas de vapor debajo para el empuje completo
   brush: 3,               // radio del dedo
   rampDeg: 18,
   rampRun: 68,            // ancho horizontal de la rampa

@@ -5,7 +5,7 @@ function segment(x0, y0, x1, y1) {
   return { x0, y0, x1, y1, len, tx, ty, nx: ty, ny: -tx };
 }
 
-// Suelo, dos paredes y una rampa que baja desde la pared izquierda.
+// Suelo, techo, dos paredes y una rampa que baja desde la pared izquierda.
 function buildRoom(cfg) {
   const { width: W, floor: F, wall: w, rampDeg, rampRun } = cfg;
   const top = F - Math.tan(rampDeg * Math.PI / 180) * rampRun;
@@ -13,6 +13,7 @@ function buildRoom(cfg) {
     segment(w, F, W - w, F),     // suelo
     segment(w, 0, w, F),         // pared izquierda
     segment(W - w, F, W - w, 0), // pared derecha
+    segment(W - w, 0, w, 0),     // techo
   ];
   if (rampDeg > 0) segments.push(segment(w, top, w + rampRun, F));
   return { segments, rampTop: top };
