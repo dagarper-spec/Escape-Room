@@ -32,12 +32,13 @@ function makeSprite(a, b, phase) {
   return cv;
 }
 
-// Girando: elipsoide visto desde 32 ángulos, calculado píxel a píxel una sola vez.
-function makeSpinSprites(a, b) {
-  return Array.from({ length: FRAMES }, (_, i) => makeSpinSprite(a, b, i / FRAMES * Math.PI * 2));
+// Peonza y girando: elipsoide visto desde 32 ángulos, calculado píxel a píxel una sola vez.
+// Sin 'lit' no lleva brillo: así puede rodar sin que la luz gire con él.
+function makeSpinSprites(a, b, lit = true) {
+  return Array.from({ length: FRAMES }, (_, i) => makeSpinSprite(a, b, i / FRAMES * Math.PI * 2, lit));
 }
 
-function makeSpinSprite(a, b, yaw) {
+function makeSpinSprite(a, b, yaw, lit) {
   const px = 3, w = Math.ceil(a * 2 * px), h = Math.ceil(b * 2 * px);
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
@@ -59,8 +60,10 @@ function makeSpinSprite(a, b, yaw) {
     const n = [c * gx + s * gz, Y / (b * b), -s * gx + c * gz];
     const light = (-0.4 * n[0] - 0.55 * n[1] + 0.73 * n[2]) / Math.hypot(...n);
     let color = stripe ? '#14532d' : '#22a04a';
-    if (light > 0.93) color = stripe ? '#3f8f52' : '#86efac';
-    else if (light < 0.3) color = stripe ? '#0b3a1e' : '#177a38';
+    if (lit && light > 0.93) color = stripe ? '#3f8f52' : '#86efac';
+    else if (lit && light < 0.3) color = stripe ? '#0b3a1e' : '#177a38';
+    // mancha del huerto: al rodar de frente deja ver el giro
+    if (!lit && u > 0.15 && u < 0.7 && Math.abs(around - 2.4) < 0.45) color = '#d9c55a';
     if (u > 0.9) color = u > 0.975 ? '#6b4a12' : '#e3b93a'; // rabito
     else if (u < -0.975) color = '#3b3a1a';                 // la otra punta
     g.fillStyle = color; g.fillRect(x, y, 1, 1);
@@ -83,10 +86,15 @@ function drawScene(ctx, room, melon, sprites, cfg) {
     ctx.fill();
   }
   const turn = (melon.spin ? melon.yaw : melon.roll) / (Math.PI * 2);
-  const sprite = sprites[Math.floor((turn - Math.floor(turn)) * FRAMES)];
+  const sprite = sprites[Math.round((turn - Math.floor(turn)) * FRAMES) % FRAMES];
   ctx.save();
   ctx.translate(melon.x, melon.y);
-  ctx.rotate(melon.angle);
+  ctx.rotate(melon.angle + melon.face);
   ctx.drawImage(sprite, -melon.a, -melon.b, melon.a * 2, melon.b * 2);
   ctx.restore();
+  if (melon.wheel) { // brillo fijo, siempre arriba a la izquierda
+    ctx.fillStyle = 'rgba(187,247,208,.55)';
+    ctx.fillRect(melon.x - 3.5, melon.y - melon.b * 0.65, 2.5, 1);
+    ctx.fillRect(melon.x - 4, melon.y - melon.b * 0.65 + 1, 1.5, 1);
+  }
 }

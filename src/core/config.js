@@ -7,8 +7,10 @@ const CONFIG = {
   ratio: 1.40,            // largo / alto
   friction: 0.7,
   restitution: 0.18,
-  mode: 'spin',           // 'spin': girando · 'side': de lado · 'tumble': tumbos
+  mode: 'spin',           // 'spin': girando · 'top': peonza · 'side': de lado · 'tumble': tumbos
   spinRadius: 9,          // girando: distancia por radián de giro hacia el espectador
+  faceOn: 15,             // girando: velocidad a la que se pone de frente
+  faceOff: 9,             // girando: por debajo, hace la peonza y se tumba
   rollResist: 0.05,       // freno al rodar de lado
   rampDeg: 18,
   rampRun: 68,            // ancho horizontal de la rampa

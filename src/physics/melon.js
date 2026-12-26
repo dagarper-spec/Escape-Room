@@ -4,7 +4,8 @@ function createMelon(x, y, angle, cfg) {
   return {
     x, y, angle, vx: 0, vy: 0, w: 0, a, b,
     side: cfg.mode !== 'tumble', roll: 0, // roll: giro sobre el eje largo
-    spin: cfg.mode === 'spin', yaw: 0,    // yaw: giro hacia el espectador (0 = de perfil)
+    spin: cfg.mode === 'spin' || cfg.mode === 'top', yaw: 0, // yaw: giro hacia el espectador (0 = perfil)
+    wheel: cfg.mode === 'spin', face: 0, phase: 'oval', target: 0, dir: 1, // solo en 'girando'
     invMass: 1, invI: 4 / (a * a + b * b),
     still: 0, asleep: false,
     // contactos reservados de antemano (sin crear objetos en cada paso)
@@ -78,7 +79,7 @@ function rollSideways(m, cfg) {
   m.vx += tx * d; m.vy += ty * d;
 }
 
-// Girando: el melón rota según avanza y, al frenar, su peso lo vuelve a tumbar en óvalo.
+// Peonza: el melón rota según avanza y, al frenar, su peso lo vuelve a tumbar en óvalo.
 function spinMelon(m, cfg) {
   const tx = Math.cos(m.angle), ty = Math.sin(m.angle);
   const v = m.vx * tx + m.vy * ty;
@@ -87,7 +88,39 @@ function spinMelon(m, cfg) {
     const rest = Math.round(m.yaw / Math.PI) * Math.PI, max = 4 * cfg.step;
     m.yaw += Math.max(-max, Math.min(max, rest - m.yaw));
   }
-  // casi de frente apenas hay apoyo que lo alinee: sigue la pendiente
+  alignToGround(m);
+}
+
+// Girando: con velocidad rueda de frente; al frenar hace la peonza hasta quedar en óvalo.
+function wheelMelon(m, cfg) {
+  const dt = cfg.step, v = m.vx * Math.cos(m.angle) + m.vy * Math.sin(m.angle), speed = Math.abs(v);
+  if (m.phase !== 'face' && speed > cfg.faceOn) m.phase = 'face';
+  else if (m.phase === 'face' && speed < cfg.faceOff) {
+    m.phase = 'top';
+    m.target = m.yaw + m.dir * 2.5 * Math.PI; // una vuelta y cuarto, hasta verse de perfil
+    m.target = Math.round(m.target / Math.PI) * Math.PI;
+  }
+  if (m.phase === 'face') {
+    m.dir = Math.sign(v);
+    // rabito hacia el espectador (yaw = -90°), por el camino más corto
+    const diff = Math.atan2(Math.sin(-Math.PI / 2 - m.yaw), Math.cos(-Math.PI / 2 - m.yaw));
+    m.yaw += Math.max(-8 * dt, Math.min(8 * dt, diff));
+    m.face += v / m.b * dt; // rueda como una rueda
+  } else {
+    // endereza las rayas mientras termina de girar
+    const diff = Math.round(m.face / (2 * Math.PI)) * 2 * Math.PI - m.face;
+    m.face += Math.max(-6 * dt, Math.min(6 * dt, diff));
+    if (m.phase === 'top') {
+      const left = m.target - m.yaw, max = Math.max(2, Math.min(10, Math.abs(left) * 2.2)) * dt;
+      m.yaw += Math.max(-max, Math.min(max, left));
+      if (Math.abs(left) < 0.005) { m.yaw = m.target; m.phase = 'oval'; }
+    }
+  }
+  alignToGround(m);
+}
+
+// Casi de frente apenas hay apoyo que lo alinee: sigue la pendiente.
+function alignToGround(m) {
   let nx = 0, ny = 0;
   for (let i = 0; i < m.count; i++) { nx += m.contacts[i].nx; ny += m.contacts[i].ny; }
   if (!nx && !ny) return;
@@ -162,7 +195,8 @@ function stepMelon(m, segments, cfg) {
 
   if (m.side) {
     rollSideways(m, cfg);
-    if (m.spin) spinMelon(m, cfg);
+    if (m.wheel) wheelMelon(m, cfg);
+    else if (m.spin) spinMelon(m, cfg);
     else m.roll += (m.vx * Math.cos(m.angle) + m.vy * Math.sin(m.angle)) / m.b * dt;
   }
 
@@ -184,7 +218,8 @@ function stepMelon(m, segments, cfg) {
   }
 
   // Reposo: tras medio segundo casi sin moverse, se queda clavado.
-  const oval = !m.spin || Math.abs(Math.sin(m.yaw)) < 0.01;
+  const oval = !m.spin || Math.abs(Math.sin(m.yaw)) < 0.01 &&
+    (!m.wheel || m.phase === 'oval' && Math.abs(Math.sin(m.face / 2)) < 0.01);
   const slow = oval && isBalanced(m) && Math.hypot(m.vx, m.vy) < 1.5 && Math.abs(m.w) < 0.12;
   m.still = slow ? m.still + dt : 0;
   if (m.still > 0.5) { m.asleep = true; m.vx = m.vy = m.w = 0; }

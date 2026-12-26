@@ -41,14 +41,29 @@ for (const deg of [0, 3, 6, 12, 18, 30]) {
   assert(Math.abs(r.turn) < Math.PI / 2, 'de lado: no debe voltear');
   console.log(`de lado ${deg}°: x=${r.m.x.toFixed(1)} inclinación final=${(r.m.angle * 180 / Math.PI).toFixed(1)}°`);
 }
-// Girando: se ve de frente al rodar, y siempre termina quieto y en óvalo.
-const spin = { mode: 'spin' };
+// Peonza y girando: siempre terminan quietos y en óvalo.
+for (const mode of ['top', 'spin']) {
+const spin = { mode };
 const calm = run('lying', spin);
 assert(calm.m.asleep && Math.abs(calm.dx) < 0.01 && calm.m.yaw === 0, 'girando: tumbado debe quedarse quieto');
 for (const deg of [0, 3, 6, 12, 18, 30]) {
   const r = run('ramp', { ...spin, rampDeg: deg }, 25);
   assert(r.low < CFG.floor && r.m.asleep, 'girando: atraviesa o no reposa');
   assert(Math.abs(Math.sin(r.m.yaw)) < 0.02, 'girando: debe acabar en óvalo');
-  console.log(`girando ${deg}°: x=${r.m.x.toFixed(1)} medias vueltas=${Math.round(r.m.yaw / Math.PI)}`);
+  console.log(`${mode} ${deg}°: x=${r.m.x.toFixed(1)} medias vueltas=${Math.round(r.m.yaw / Math.PI)}`);
+}
+}
+
+// Girando: en plena velocidad se mantiene de frente, sin alternar.
+{
+  const cfg = { ...CFG, mode: 'spin' }, room = buildRoom(cfg);
+  const m = createMelon(cfg.wall + 14, room.rampTop - 10, 0, cfg);
+  let face = 0;
+  for (let i = 0; i < 3000; i++) {
+    stepMelon(m, room.segments, cfg);
+    if (m.phase === 'face' && Math.abs(Math.cos(m.yaw)) < 0.05) face += cfg.step;
+  }
+  assert(face > 0.8 && m.asleep, 'girando: debe rodar de frente y acabar parado');
+  console.log(`girando: ${face.toFixed(1)} s de frente`);
 }
 console.log('OK');
