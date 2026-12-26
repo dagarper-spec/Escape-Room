@@ -101,4 +101,22 @@ for (const force of [30, 60, 120]) {
   assert(speed < 16 && Math.abs(m.x - slid) < 4, `patina al pararse: ${speed} ${m.x - slid}`);
   console.log(`parada ${force}: giro máximo ${(most * 180 / Math.PI).toFixed(0)}°, desliza ${Math.abs(m.x - slid).toFixed(1)}`);
 }
+// Mixto: peonza al arrancar y al frenar, de frente en medio, y casi sin girar parado.
+for (const force of [60, 90, 120]) {
+  const cfg = { ...CFG, mode: 'mix' }, room = buildRoom(cfg);
+  const m = createMelon(100, cfg.floor - 8 / cfg.ratio - 0.01, 0, cfg);
+  push(m, m.x, m.y, -force, 0);
+  const turned = {};
+  let parked = 0, crooked = 0;
+  for (let i = 0; i < 6000 && !m.asleep; i++) {
+    const yaw = m.yaw;
+    stepMelon(m, room.segments, cfg);
+    turned[m.phase] = (turned[m.phase] || 0) + Math.abs(m.yaw - yaw);
+    if (Math.abs(m.vx) < 3 && m.phase === 'top') parked += Math.abs(m.yaw - yaw);
+    if (Math.abs(Math.cos(m.yaw)) > 0.7 && Math.abs(Math.sin(m.face / 2)) > 0.1) crooked++;
+  }
+  const deg = r => Math.round((r || 0) * 180 / Math.PI);
+  console.log(`mixto ${force}: arranque ${deg(turned.intro)}° frenada ${deg(turned.brake)}° parado ${deg(parked)}° torcido ${crooked}`);
+  assert(m.asleep && m.phase === 'oval' && turned.intro > 3 && turned.brake > 2 && parked < 2.4 && !crooked, 'mixto');
+}
 console.log('OK');

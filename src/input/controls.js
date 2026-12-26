@@ -30,11 +30,11 @@ function bindControls(canvas, app) {
     show();
     el.addEventListener('input', () => { CONFIG[key] = +el.value; show(); app.reset(app.pose); });
   }
-  for (const mode of ['spin', 'top', 'side', 'tumble']) {
+  for (const mode of ['mix', 'spin', 'top', 'side', 'tumble']) {
     $('mode-' + mode).onclick = () => { CONFIG.mode = mode; paintMode(); app.reset('ramp'); };
   }
   function paintMode() {
-    for (const mode of ['spin', 'top', 'side', 'tumble']) $('mode-' + mode).setAttribute('aria-pressed', CONFIG.mode === mode);
+    for (const mode of ['mix', 'spin', 'top', 'side', 'tumble']) $('mode-' + mode).setAttribute('aria-pressed', CONFIG.mode === mode);
   }
   paintMode();
   $('on-ramp').onclick = () => app.reset('ramp');

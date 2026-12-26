@@ -4,8 +4,9 @@ function createMelon(x, y, angle, cfg) {
   return {
     x, y, angle, vx: 0, vy: 0, w: 0, a, b,
     side: cfg.mode !== 'tumble', roll: 0, // roll: giro sobre el eje largo
-    spin: cfg.mode === 'spin' || cfg.mode === 'top', yaw: 0, // yaw: giro hacia el espectador (0 = perfil)
-    wheel: cfg.mode === 'spin', face: 0, phase: 'oval', target: 0, dir: 1, yawSpeed: 0, // solo en 'girando'
+    spin: ['mix', 'spin', 'top'].includes(cfg.mode), yaw: 0, // yaw: giro hacia el espectador (0 = perfil)
+    wheel: cfg.mode === 'spin' || cfg.mode === 'mix', mix: cfg.mode === 'mix', face: 0, phase: 'oval', target: 0, dir: 1, yawSpeed: 0, // solo en 'girando' y 'mixto'
+    from: 0, brakeSpeed: 0, progress: 0,
     slowTime: 0, stuckTime: 0, stuckX: x, stuckY: y,
     invMass: 1, invI: 4 / (a * a + b * b),
     still: 0, asleep: false,
@@ -102,18 +103,45 @@ function isStopping(m, speed, cfg) {
   return m.slowTime > 0.1 || m.stuckTime > 0.5; // en llano, o atascado contra algo
 }
 
-// Girando: con velocidad rueda de frente; casi parado, un cuarto de vuelta y un balanceo.
+// Mixto: la cara más cercana (rabito de frente) tras una vuelta larga hacia donde va.
+function introTurn(m) {
+  const turn = 2 * Math.PI, ahead = m.yaw + m.dir * Math.PI;
+  return -Math.PI / 2 + (m.dir > 0 ? Math.ceil : Math.floor)((ahead + Math.PI / 2) / turn) * turn;
+}
+
+// Endereza las rayas sin salto visible: de frente se repiten cada 1/9 de vuelta.
+function trimFace(m) {
+  const period = 2 * Math.PI / STRIPES;
+  m.face -= Math.round(m.face / period) * period;
+}
+
+// Girando y mixto: con velocidad rueda de frente; casi parado, un cuarto de vuelta y un balanceo.
 const STRIPES = 9; // de frente, girar 1/9 de vuelta se ve idéntico
 function wheelMelon(m, cfg) {
   const dt = cfg.step, v = m.vx * Math.cos(m.angle) + m.vy * Math.sin(m.angle), speed = Math.abs(v);
   const stopping = isStopping(m, speed, cfg);
-  if (m.phase !== 'face' && speed > cfg.faceOn) m.phase = 'face';
-  else if (m.phase === 'face' && stopping) {
+  const flat = Math.abs(Math.sin(m.angle)) * 2 / 3 <= cfg.rollResist;
+  const still = m.phase === 'oval' || m.phase === 'top';
+  if (still && speed > cfg.faceOn) {
+    if (speed > 1) m.dir = Math.sign(v);
+    m.phase = m.mix ? 'intro' : 'face';
+    if (m.mix) m.target = introTurn(m);
+  } else if (m.mix && m.phase === 'face' && m.count && flat && speed < cfg.brakeAt && speed > cfg.faceOff) {
+    m.phase = 'brake';
+    m.from = m.yaw;
+    m.brakeSpeed = speed;
+    m.progress = 0;
+    m.target = Math.round((m.yaw + m.dir * 1.5 * Math.PI) / Math.PI) * Math.PI;
+    trimFace(m);
+  } else if (m.phase === 'brake' && speed > m.brakeSpeed + 5) {
+    m.phase = 'face'; // lo han vuelto a lanzar
+  } else if (!still && stopping) {
+    if (m.phase !== 'brake') {
+      m.target = Math.round((m.yaw + m.dir * Math.PI / 2) / Math.PI) * Math.PI;
+      trimFace(m);
+    }
     m.phase = 'top';
     m.yawSpeed = 0;
-    m.target = Math.round((m.yaw + m.dir * Math.PI / 2) / Math.PI) * Math.PI;
-    const period = 2 * Math.PI / STRIPES;
-    m.face -= Math.round(m.face / period) * period; // salto invisible: quedan 20° como mucho
   }
 
   if (m.phase === 'face') {
@@ -122,15 +150,27 @@ function wheelMelon(m, cfg) {
     const front = Math.atan2(Math.sin(-Math.PI / 2 - m.yaw), Math.cos(-Math.PI / 2 - m.yaw));
     m.yaw += Math.max(-8 * dt, Math.min(8 * dt, front));
     if (Math.abs(front) < 0.05) m.face += v / m.b * dt; // solo rueda cuando ya es redondo
+  } else if (m.phase === 'intro') { // peonza de arranque
+    const left = m.target - m.yaw, max = Math.max(4, Math.min(11, Math.abs(left) * 4)) * dt;
+    m.yaw += Math.max(-max, Math.min(max, left));
+    m.face -= Math.max(-4 * dt, Math.min(4 * dt, m.face));
+    if (Math.abs(left) < 0.01) { m.yaw = m.target; m.phase = 'face'; }
   } else {
+    if (m.phase === 'brake') { // peonza final: avanza a medida que pierde velocidad
+      m.progress = Math.max(m.progress, Math.min(1, (m.brakeSpeed - speed) / (m.brakeSpeed - cfg.faceOff)));
+      const left = m.from + (m.target - m.from) * m.progress - m.yaw;
+      m.yaw += Math.max(-8 * dt, Math.min(8 * dt, left));
+    }
     m.face -= Math.max(-4 * dt, Math.min(4 * dt, m.face)); // endereza las rayas
     if (m.phase === 'top') { // muelle amortiguado: llega, se pasa un poco y se asienta
-      m.yawSpeed += (cfg.settleSpring * (m.target - m.yaw) - cfg.settleDamp * m.yawSpeed) * dt;
+      const pull = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, m.target - m.yaw));
+      m.yawSpeed += (cfg.settleSpring * pull - cfg.settleDamp * m.yawSpeed) * dt;
+      m.yawSpeed = Math.max(-9, Math.min(9, m.yawSpeed));
       m.yaw += m.yawSpeed * dt;
       if (Math.abs(m.target - m.yaw) < 0.01 && Math.abs(m.yawSpeed) < 0.08) { m.yaw = m.target; m.phase = 'oval'; }
     }
     // en llano y sin impulso suficiente para rodar, no se queda patinando en óvalo
-    if (m.count && Math.abs(Math.sin(m.angle)) * 2 / 3 <= cfg.rollResist) m.vx *= 0.97;
+    if (m.phase !== 'brake' && m.count && flat) m.vx *= 0.97;
   }
   alignToGround(m);
 }
