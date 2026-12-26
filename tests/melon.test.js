@@ -78,11 +78,27 @@ for (const deg of [0, 3, 6, 12, 18, 30]) {
       const dir = Math.sign(m.vx);
       if (m.x < 70 && last < 0 && dir > 0) { turns++; assert(m.phase === 'face', `peonza al dar la vuelta (${force}): ${m.phase}`); }
       if (dir) last = dir;
-      if (Math.abs(Math.cos(m.yaw)) > 0.4 && Math.abs(Math.sin(m.face / 2)) > 0.1) crooked++;
+      if (Math.abs(Math.cos(m.yaw)) > 0.7 && Math.abs(Math.sin(m.face / 2)) > 0.05) crooked++;
     }
     assert(turns && m.asleep && m.phase === 'oval', 'debe dar la vuelta y acabar en óvalo');
     assert(crooked === 0, `óvalo torcido: ${crooked} pasos`);
     console.log(`vuelta en rampa con empujón ${force}: bien`);
   }
+}
+// Girando: al pararse gira solo un cuarto de vuelta (más el balanceo) y ya casi quieto.
+for (const force of [30, 60, 120]) {
+  const cfg = { ...CFG, mode: 'spin' }, room = buildRoom(cfg);
+  const m = createMelon(60, cfg.floor - 8 / cfg.ratio - 0.01, 0, cfg);
+  push(m, m.x, m.y, force, 0);
+  let from = null, most = 0, speed = 0, slid = 0;
+  for (let i = 0; i < 6000 && !m.asleep; i++) {
+    const before = m.phase;
+    stepMelon(m, room.segments, cfg);
+    if (before === 'face' && m.phase === 'top') { from = m.yaw; speed = Math.abs(m.vx); slid = m.x; most = 0; }
+    if (from !== null) most = Math.max(most, Math.abs(m.yaw - from));
+  }
+  assert(m.asleep && from !== null && most < 0.75 * Math.PI, `peonza demasiado larga: ${most}`);
+  assert(speed < 16 && Math.abs(m.x - slid) < 4, `patina al pararse: ${speed} ${m.x - slid}`);
+  console.log(`parada ${force}: giro máximo ${(most * 180 / Math.PI).toFixed(0)}°, desliza ${Math.abs(m.x - slid).toFixed(1)}`);
 }
 console.log('OK');

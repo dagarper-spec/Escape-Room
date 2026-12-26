@@ -22,8 +22,6 @@ function makeSprite(a, b, phase) {
     const lat = Math.asin(Math.max(-1, Math.min(1, band))) - phase; // posición en la piel
     const stripe = Math.sin(lat * 6 + Math.sin(u * 14) * 0.7) > 0.45;
     let color = stripe ? '#14532d' : '#22a04a';
-    // mancha amarilla (donde apoyó en el huerto): deja ver el giro
-    if (Math.cos(lat - 2) > 0.8 && Math.abs(u + 0.05) < 0.4) color = '#d9c55a';
     if (q > 0.84) color = '#0b3a1e';
     else if ((u + 0.35) ** 2 + (v + 0.45) ** 2 < 0.07) color = stripe ? '#3f8f52' : '#86efac';
     if (u > 0.9 && Math.abs(v) < 0.18) color = '#c9a227'; // rabito: se ve qué punta es
@@ -62,8 +60,6 @@ function makeSpinSprite(a, b, yaw, lit) {
     let color = stripe ? '#14532d' : '#22a04a';
     if (lit && light > 0.93) color = stripe ? '#3f8f52' : '#86efac';
     else if (lit && light < 0.3) color = stripe ? '#0b3a1e' : '#177a38';
-    // mancha del huerto: al rodar de frente deja ver el giro
-    if (!lit && u > 0.15 && u < 0.7 && Math.abs(around - 2.4) < 0.45) color = '#d9c55a';
     if (u > 0.9) color = u > 0.975 ? '#6b4a12' : '#e3b93a'; // rabito
     else if (u < -0.975) color = '#3b3a1a';                 // la otra punta
     g.fillStyle = color; g.fillRect(x, y, 1, 1);
