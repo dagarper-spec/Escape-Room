@@ -434,6 +434,31 @@ function drawPads(ctx, pads) {
   }
 }
 
+// Cinta transportadora: banda de goma con flechas que avanzan y un rodillo en cada punta.
+function drawBelts(ctx, belts) {
+  if (!belts || !belts.length) return;
+  const t = performance.now() / 1000;
+  for (const g of belts) {
+    const from = Math.min(g.x0, g.x1), to = Math.max(g.x0, g.x1), y = g.y0, dir = Math.sign(g.u);
+    ctx.fillStyle = '#14161f'; ctx.fillRect(from, y - 2, to - from, 4);
+    ctx.fillStyle = '#4b5166'; ctx.fillRect(from, y - 2, to - from, 0.8);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(from, y - 2, to - from, 4); ctx.clip();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 0.6;
+    for (let x = from - 6 + ((t * g.u) % 6 + 6) % 6; x < to + 6; x += 6) {
+      ctx.beginPath(); ctx.moveTo(x - dir, y - 0.9); ctx.lineTo(x + dir, y + 0.2); ctx.lineTo(x - dir, y + 1.3); ctx.stroke();
+    }
+    ctx.restore();
+    for (const x of [from, to]) {
+      ctx.fillStyle = '#14161f'; ctx.beginPath(); ctx.arc(x, y, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill();
+      const a = t * g.u / 2;
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.moveTo(x - Math.cos(a), y - Math.sin(a)); ctx.lineTo(x + Math.cos(a), y + Math.sin(a)); ctx.stroke();
+    }
+  }
+}
+
 // Botón: placa a ras de su apoyo; se hunde y cambia de color al pulsarlo.
 function drawButtons(ctx, buttons) {
   for (const b of buttons || []) {
@@ -485,6 +510,7 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   drawRocks(ctx, room.rocks, cfg);
   drawStrokes(ctx, room.strokes);
   drawSpikes(ctx, room.spikes);
+  drawBelts(ctx, room.belts);
   drawPads(ctx, room.pads);
   drawDoors(ctx, room.doors);
   drawButtons(ctx, room.buttons);

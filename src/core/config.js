@@ -19,6 +19,8 @@ const CONFIG = {
   grainPush: 0.7,         // empujón de cada grano que golpea al melón
   padBounce: 0.85,        // colchoneta: parte del golpe que devuelve
   padStop: 30,            // golpes más flojos que esto ya no rebotan en ella
+  beltSpeed: 18,          // cinta transportadora: unidades por segundo
+  beltGrip: 90,           // lo que tarda el melón en coger su velocidad
   waterPush: 0.2,         // empujón de cada gota que cae sobre el melón
   buoyancy: 1.7,          // flotación: >1 flota; cuanto más, más asoma
   waterDrag: 3,           // el agua frena

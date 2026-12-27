@@ -308,7 +308,7 @@ function createSand(cfg) {
     if (m.count === m.contacts.length) return;
     const k = m.contacts[m.count++];
     k.nx = nx; k.ny = ny; k.depth = depth;
-    k.rx = cx - nx * m.b - m.x; k.ry = cy - ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = sandy; k.edge = !sandy; k.pad = null;
+    k.rx = cx - nx * m.b - m.x; k.ry = cy - ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = sandy; k.edge = !sandy; k.pad = null; k.belt = 0;
   }
 
   // La madera es rígida, como la piedra: cuenta el punto más cercano de cada tabla,
@@ -406,6 +406,21 @@ function createSand(cfg) {
     return n;
   }
 
+  // Cinta: cada columna de arena que descansa en ella avanza una celda entera.
+  function carry({ x0, x1, y0, r, u }, m, half) {
+    place(m, half);
+    const dir = Math.sign(u), row = Math.ceil(y0 - r - 0.5) - 1;
+    const from = Math.max(1, Math.floor(Math.min(x0, x1))), to = Math.min(W - 2, Math.floor(Math.max(x0, x1)));
+    // se empieza por delante, para que cada grano avance una sola vez
+    for (let x = dir > 0 ? to : from; x >= from && x <= to; x -= dir) {
+      for (let y = row; y > 0 && isSand(cells[y * W + x]); y--) {
+        const i = y * W + x;
+        if (!free(i + dir) || distance(x + dir + 0.5, y + 0.5) < body.r) continue;
+        move(i, i + dir, 0); anchored[i + dir] = 1;
+      }
+    }
+  }
+
   function erase(px, py, radius) {
     for (let y = Math.max(0, Math.floor(py - radius)); y <= Math.min(H - 1, py + radius); y++) {
       for (let x = Math.max(0, Math.floor(px - radius)); x <= Math.min(W - 1, px + radius); x++) {
@@ -415,6 +430,6 @@ function createSand(cfg) {
     }
   }
 
-  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight };
+  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight, carry };
 }
 if (typeof module !== 'undefined') module.exports = { createSand };

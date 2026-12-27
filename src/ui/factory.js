@@ -5,7 +5,7 @@
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16;
-  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -57,7 +57,7 @@
   function clearEntry() {
     const keepX = v => Math.max(ENTRY, v);
     for (let y = 0; y < CONFIG.height; y++) cells.fill(0, y * CONFIG.width, y * CONFIG.width + ENTRY);
-    for (const key of ['strokes', 'spikes', 'pads']) {
+    for (const key of ['strokes', 'spikes', 'pads', 'belts']) {
       level[key] = (level[key] || []).filter(s => s[0] > ENTRY || s[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, keepX(c), d]);
     }
     for (const key of ['rocks', 'doors']) level[key] = (level[key] || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
@@ -76,6 +76,7 @@
     level.strokes = level.strokes.filter(far);
     level.spikes = (level.spikes || []).filter(far);
     level.pads = (level.pads || []).filter(far);
+    level.belts = (level.belts || []).filter(far);
   }
 
   // La madera en trazo recto se convierte en celdas (para que pueda arder).
@@ -123,15 +124,17 @@
 
   function edit(kind, p) {
     if (kind === 'down') remember();
-    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes' || tool === 'pad' || tool === 'door') {
+    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes' || tool === 'pad' || tool === 'belt' || tool === 'door') {
       if (kind === 'down') line = { a: snap(p), b: snap(p) };
       if (!line) return;
       line.b = snap(p);
+      if (tool === 'belt') line.b.y = line.a.y; // las cintas, siempre horizontales
       if (kind !== 'up') return;
       const { a, b } = line;
       line = null;
       if (a.x === b.x && a.y === b.y) { undo.pop(); return; }
       if (tool === 'stone') level.strokes.push([a.x, a.y, b.x, b.y]);
+      else if (tool === 'belt') (level.belts ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'pad') (level.pads ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'spikes') (level.spikes ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'rock') (level.rocks ||= []).push(block(a, b));
@@ -300,7 +303,7 @@
       ctx.fillRect(Math.min(line.a.x, line.b.x), Math.min(line.a.y, line.b.y),
         Math.abs(line.b.x - line.a.x) || GRID, Math.abs(line.b.y - line.a.y) || GRID);
     } else if (line) {
-      ctx.strokeStyle = tool === 'wood' ? '#a16207' : tool === 'pad' ? '#2f7de1' : '#94a3b8'; ctx.lineWidth = tool === 'wood' ? 4 : 3;
+      ctx.strokeStyle = tool === 'wood' ? '#a16207' : tool === 'pad' ? '#2f7de1' : tool === 'belt' ? '#facc15' : '#94a3b8'; ctx.lineWidth = tool === 'wood' ? 4 : 3;
       ctx.beginPath(); ctx.moveTo(line.a.x, line.a.y); ctx.lineTo(line.b.x, line.b.y); ctx.stroke();
     }
     if (game) {

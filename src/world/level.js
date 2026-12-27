@@ -12,6 +12,7 @@ function emptyLevel() {
     rocks: [],                   // bloques de roca: [x0, y0, x1, y1] (esquinas)
     spikes: [],                  // pinchos: [x0, y0, x1, y1]
     pads: [],                    // colchonetas: [x0, y0, x1, y1]
+    belts: [],                   // cintas: [x0, y, x1, y]; avanzan de x0 hacia x1
     buttons: [],                 // botones: [x, y] (centro, sobre su apoyo)
     doors: [],                   // puertas: [x0, y0, x1, y1]; cualquier botón las abre
     cells: '',                   // materiales comprimidos
@@ -43,7 +44,7 @@ function parseLevel(text) {
   const level = JSON.parse(text);
   const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y);
   if (level.v !== 1 || !point(level.melon) || !point(level.exit) || !Array.isArray(level.strokes) ||
-      typeof level.cells !== 'string' || !level.tools || !Array.isArray(level.rocks || []) || !Array.isArray(level.spikes || []) || !Array.isArray(level.pads || []) || !Array.isArray(level.buttons || []) || !Array.isArray(level.doors || [])) throw new Error('No es un nivel');
+      typeof level.cells !== 'string' || !level.tools || !Array.isArray(level.rocks || []) || !Array.isArray(level.spikes || []) || !Array.isArray(level.pads || []) || !Array.isArray(level.belts || []) || !Array.isArray(level.buttons || []) || !Array.isArray(level.doors || [])) throw new Error('No es un nivel');
   return level;
 }
 if (typeof module !== 'undefined') module.exports = { ENTRY, STROKE_R, emptyLevel, encodeCells, decodeCells, parseLevel };

@@ -39,7 +39,7 @@ function findContacts(m, segments) {
       if (depth < -0.05 || depth > m.b * 1.5 || along < 0 || along > g.len) continue;
       const k = m.contacts[m.count++];
       k.rx = cx - g.nx * m.b - m.x; k.ry = cy - g.ny * m.b - m.y;
-      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0; k.sand = false; k.edge = false; k.pad = null;
+      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0; k.sand = false; k.edge = false; k.pad = null; k.belt = 0;
     }
   }
 }
@@ -55,7 +55,7 @@ function strokeContacts(m, g, ax, ay) {
     if (depth < -0.05 || d < 0.01) continue;
     const k = m.contacts[m.count++];
     k.nx = dx / d; k.ny = dy / d; k.depth = Math.min(depth, m.b * 1.5);
-    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.pad = g.pad ? g : null; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
+    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.pad = g.pad ? g : null; k.belt = g.u || 0; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
   }
 }
 
@@ -75,7 +75,7 @@ function boxContacts(m, g, ax, ay) {
     if (depth < -0.05) continue;
     const k = m.contacts[m.count++];
     k.nx = dx / len; k.ny = dy / len; k.depth = Math.min(depth, m.b * 1.5);
-    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.pad = null; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
+    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.pad = null; k.belt = 0; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
   }
 }
 
@@ -304,6 +304,12 @@ function touch(m, segments, sand) {
   if (sand) sand.contacts(m, halfLength(m));
 }
 
+// Velocidad de la cinta que lo sostiene (0 si no hay ninguna debajo).
+function beltUnder(m) {
+  for (let i = 0; i < m.count; i++) if (m.contacts[i].belt && m.contacts[i].ny < -0.5) return m.contacts[i].belt;
+  return 0;
+}
+
 // Un paso fijo: gravedad, choques, rodadura, avance y reposo.
 function stepMelon(m, segments, cfg, sand) {
   if (sand && (m.asleep || m.pinned)) lift(m, sand, cfg);
@@ -316,7 +322,7 @@ function stepMelon(m, segments, cfg, sand) {
     if (!sand) return;
     // dormido: solo despierta si le quitan el apoyo (o lo golpean, ver push)
     touch(m, segments, sand);
-    if (isBalanced(m) || m.restWet > 0.3) return;
+    if (!beltUnder(m) && (isBalanced(m) || m.restWet > 0.3)) return;
     wake(m);
   }
   const dt = cfg.step;
@@ -339,8 +345,12 @@ function stepMelon(m, segments, cfg, sand) {
     }
   }
 
+  // sobre una cinta, rodar y girar se calculan respecto a la cinta, que lo arrastra
+  const u = beltUnder(m);
+  if (u) m.vx += Math.max(-cfg.beltGrip * dt, Math.min(cfg.beltGrip * dt, u - m.vx)) - u;
   roll(m, cfg);
   animate(m, cfg);
+  m.vx += u;
 
   m.x += m.vx * dt;
   m.y += m.vy * dt;
@@ -359,7 +369,7 @@ function stepMelon(m, segments, cfg, sand) {
   if (m.pinned) return;
 
   // Reposo: tras medio segundo casi sin moverse, se queda clavado.
-  const slow = m.phase === 'oval' && Math.abs(m.yawSpeed) < 0.1 && (isBalanced(m) || m.wet > 0.3) &&
+  const slow = !u && m.phase === 'oval' && Math.abs(m.yawSpeed) < 0.1 && (isBalanced(m) || m.wet > 0.3) &&
     Math.hypot(m.vx, m.vy) < 1.5 && Math.abs(m.w) < 0.12;
   m.still = slow ? m.still + dt : 0;
   if (m.still > 0.5) {
