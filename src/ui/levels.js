@@ -97,13 +97,18 @@
       ['Borrar', () => { if (confirm(`¿Borrar el borrador "${level.name}"?`)) { removeDraft(level.id); list(); } }],
     ])));
     $('drafts-title').hidden = !drafts.length;
-    $('manage').hidden = !owner;
     $('manage').textContent = managing ? 'Terminar de gestionar' : 'Gestionar niveles';
     $('hint').hidden = owner || !drafts.length;
     $('empty').hidden = all.length > 0;
   }
 
-  $('manage').onclick = () => { managing = !managing; list(); };
+  $('manage').onclick = () => {
+    if (!getToken()) {
+      say('En este navegador no está la llave. Ábrela en la Fábrica, en "Conexión con GitHub", y vuelve aquí.');
+      return;
+    }
+    managing = !managing; list();
+  };
   $('add').onclick = () => {
     try {
       const level = parseLevel($('code').value.trim());
