@@ -34,3 +34,13 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 3. Agua, fuego y madera, hechos. Vapor **(en pruebas)**.
 4. Fábrica de niveles **(en pruebas)**: trazos de piedra y madera, elementos, melón, salida y lo que puede gastar el jugador. Los niveles aprobados van a `levels/levels.js`.
 5. Gráficos (antes de publicar niveles) y objetos nuevos según los pida cada nivel: colchoneta, aspa, noria.
+
+## Fábrica y niveles
+- Los borradores se guardan solos en el móvil. Publicar, ordenar, renombrar y borrar se hace desde el propio juego, con una llave de GitHub que solo se guarda en el navegador.
+- Los publicados viven en `levels/levels.js`, un nivel por línea.
+
+## Siguiente
+1. Roca en bloques y la piedra actual pasa a ser tubo de metal.
+2. Modo historia: habitaciones seguidas hacia la derecha, cámara que sigue al melón, fondo en capas, cronómetro, pinchos y reintentar. Se hablará si una sola fábrica para los dos modos.
+3. Objetos de uno en uno: botón con puerta, colchoneta, cinta, ventilador, balancín, catapulta.
+

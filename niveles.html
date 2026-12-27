@@ -12,9 +12,13 @@
 <h1><span id="title">Niveles</span> <span id="state"></span></h1>
 <div id="list"><p id="empty">Aún no hay niveles. Crea uno en la <a href="fabrica.html">fábrica</a>.</p>
 <div id="levels"></div>
-<details><summary>Añadir un nivel con su código</summary>
+<div class="buttons"><button id="manage" hidden>Gestionar niveles</button></div>
+<h2 id="drafts-title" hidden>Borradores (solo en este móvil)</h2>
+<div id="drafts"></div>
+<p id="hint" hidden>Para publicarlos, conecta tu llave en la <a href="fabrica.html">fábrica</a>.</p>
+<details><summary>Añadir un borrador con su código</summary>
 <textarea id="code" rows="4" aria-label="Código del nivel"></textarea>
-<div class="buttons"><button id="add">Añadir a la lista</button></div>
+<div class="buttons"><button id="add">Añadir a borradores</button></div>
 </details>
 <p id="msg" role="status"></p></div>
 <div id="play-panel" hidden>
@@ -29,6 +33,7 @@
 <script src="src/physics/melon.js"></script>
 <script src="src/render/render.js"></script>
 <script src="src/world/level.js"></script>
+<script src="src/core/store.js"></script>
 <script src="src/game/game.js"></script>
 <script src="src/ui/play.js"></script>
 <script src="levels/levels.js"></script>

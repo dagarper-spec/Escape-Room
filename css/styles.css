@@ -25,3 +25,10 @@ label input[type=text],label input[type=number]{grid-column:2/-1}
 .row{display:flex;gap:6px;align-items:stretch;margin:8px 0}
 .row .big{margin:0;flex:1}
 .row button:not(.big){flex:0 0 52px}
+.level{margin:8px 0}
+.level .big{margin:0}
+.level .buttons{margin:4px 0 12px}
+.level .buttons button{font-size:12px;padding:8px 2px}
+input[type=password]{width:100%;padding:8px;border-radius:8px;border:1px solid #334155;background:#111a2e;color:inherit;font:inherit}
+ol{padding-left:20px;color:#94a3b8;line-height:1.6}
+ol b{color:#e2e8f0}

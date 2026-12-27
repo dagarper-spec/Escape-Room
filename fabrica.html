@@ -16,7 +16,7 @@
 <p id="msg" role="status"></p>
 <div id="edit-panel">
 <div class="buttons tools"><button id="t-stone">🪨 Piedra</button><button id="t-wood">🪵 Madera</button><button id="t-sand">⏳ Arena</button><button id="t-water">💧 Agua</button><button id="t-fire">🔥 Fuego</button><button id="t-melon">🍈 Melón</button><button id="t-exit">⭐ Salida</button><button id="t-erase">Borrar</button></div>
-<div class="buttons"><button id="undo">Deshacer</button><button id="new">Nuevo</button><button id="save">Guardar</button><button id="copy">Copiar código</button></div>
+<div class="buttons"><button id="undo">Deshacer</button><button id="new">Nuevo</button><button id="copy">Copiar código</button></div>
 <p>Piedra y madera se trazan arrastrando. La arena, el agua y el fuego se pintan. Toca para colocar el melón y la salida.</p>
 <label>Nombre <input id="name" type="text" maxlength="40"></label>
 <h2>Lo que puede gastar el jugador</h2>
@@ -26,7 +26,21 @@
 <label>🪵 Madera <input id="n-wood" type="number" inputmode="numeric" min="0" step="50"></label>
 <label>🔥 Fuego <input id="n-fire" type="number" inputmode="numeric" min="0" step="50"></label>
 <label>💨 Vapor <input id="n-steam" type="number" inputmode="numeric" min="0" step="50"></label>
-<div class="buttons"><button id="publish">Añadir a mis niveles</button></div>
+<p>Se guarda solo como borrador mientras dibujas.</p>
+<div class="buttons"><button id="publish">Publicar para todos</button></div>
+<details id="github"><summary>Conexión con GitHub (solo para publicar)</summary>
+<p id="linked"></p>
+<ol>
+<li>Abre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crear llave en GitHub</a> y entra con tu cuenta.</li>
+<li>Nombre: <b>melon</b>. Caducidad: la que prefieras.</li>
+<li>En <b>Repository access</b>, elige <b>Only select repositories</b> y marca <b>Escape-Room</b>.</li>
+<li>En <b>Permissions</b>, añade <b>Contents</b> y ponlo en <b>Read and write</b>.</li>
+<li>Pulsa <b>Generate token</b>, cópialo y pégalo aquí.</li>
+</ol>
+<input id="token" type="password" autocomplete="off" aria-label="Llave de GitHub" placeholder="github_pat_…">
+<div class="buttons"><button id="link">Conectar</button><button id="unlink" hidden>Olvidar llave</button></div>
+<p>La llave solo se guarda en este navegador y solo sirve para este repositorio. No se la pases a nadie, tampoco por el chat.</p>
+</details>
 <details id="code-box"><summary>Código del nivel</summary>
 <textarea id="code" rows="4" aria-label="Código del nivel"></textarea>
 <div class="buttons"><button id="load">Cargar este código</button></div>
@@ -39,8 +53,10 @@
 <script src="src/physics/melon.js"></script>
 <script src="src/render/render.js"></script>
 <script src="src/world/level.js"></script>
+<script src="src/core/store.js"></script>
 <script src="src/game/game.js"></script>
 <script src="src/ui/play.js"></script>
+<script src="levels/levels.js"></script>
 <script src="src/ui/factory.js"></script>
 </body>
 </html>

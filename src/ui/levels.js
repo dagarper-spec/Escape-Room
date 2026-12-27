@@ -1,4 +1,4 @@
-// Lista de niveles (aprobados y propios) y partida.
+// Lista de niveles (publicados y borradores), su gestión y la partida.
 (() => {
   const $ = id => document.getElementById(id);
   const canvas = $('game'), ctx = canvas.getContext('2d');
@@ -13,7 +13,7 @@
     tool = Object.keys(game.budget).find(t => game.budget[t] > 0) || 'sand';
     $('list').hidden = true; $('play-panel').hidden = false;
     $('tools').dataset.tools = '';
-    $('title').textContent = `${n + 1}. ${all[n].name}`;
+    $('title').textContent = n < published.length ? `${n + 1}. ${all[n].name}` : all[n].name;
   }
   function close() {
     game = null;
@@ -26,36 +26,95 @@
   $('back').onclick = close;
   $('next').onclick = () => open(current + 1);
 
-  // Primero los aprobados y después los que ha añadido este navegador.
+  let published = LEVELS, managing = false, busy = false;
+  const say = text => $('msg').textContent = text;
+  // Dos niveles son el mismo si coincide todo menos el identificador.
+  const same = (a, b) => ['name', 'cells'].every(k => a[k] === b[k]) &&
+    ['melon', 'exit', 'strokes', 'tools'].every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]));
+
+  function button(text, action, className) {
+    const b = document.createElement('button');
+    b.textContent = text; b.onclick = action;
+    if (className) b.className = className;
+    return b;
+  }
+
+  // Guarda un cambio en GitHub y vuelve a pintar la lista.
+  async function apply(change, message) {
+    if (busy) return;
+    busy = true; say('Guardando…');
+    try { published = await changePublished(change, message); say('Guardado. La web tarda un par de minutos en actualizarse.'); }
+    catch (e) { say('No se ha guardado. ' + e.message); }
+    busy = false; list();
+  }
+
+  const move = (id, step) => apply(all => {
+    const i = all.findIndex(l => l.id === id), j = i + step;
+    if (i >= 0 && j >= 0 && j < all.length) [all[i], all[j]] = [all[j], all[i]];
+    return all;
+  }, 'Ordenar niveles');
+
+  function rename(level) {
+    const name = prompt('Nombre nuevo', level.name)?.trim().slice(0, 40);
+    if (!name || name === level.name) return;
+    const draft = readDrafts().find(l => l.id === level.id);
+    if (draft) saveDraft({ ...draft, name });
+    apply(all => all.map(l => l.id === level.id ? { ...l, name } : l), `Renombrar nivel: ${name}`);
+  }
+
+  function item(label, n, actions) {
+    const box = document.createElement('div');
+    box.className = 'level';
+    box.append(button(label, () => open(n), 'big'));
+    if (actions.length) {
+      const row = document.createElement('div');
+      row.className = 'buttons';
+      row.append(...actions.map(([text, action]) => button(text, action)));
+      box.append(row);
+    }
+    return box;
+  }
+  const edit = level => () => location.href = 'fabrica.html?id=' + encodeURIComponent(level.id);
+
   function list() {
-    const mine = myLevels();
-    all = [...LEVELS, ...mine];
-    $('levels').replaceChildren(...all.map((level, n) => {
-      const row = document.createElement('div'), b = document.createElement('button');
-      row.className = 'row';
-      b.className = 'big'; b.textContent = `${n + 1}. ${level.name}`; b.onclick = () => open(n);
-      row.append(b);
-      if (n >= LEVELS.length) {
-        const del = document.createElement('button');
-        del.textContent = '✕'; del.setAttribute('aria-label', 'Quitar ' + level.name);
-        del.onclick = () => {
-          if (!confirm(`¿Quitar "${level.name}"?`)) return;
-          saveMine(mine.filter((_, i) => i !== n - LEVELS.length)); list();
-        };
-        row.append(del);
-      }
-      return row;
+    // un borrador idéntico a uno publicado sobra
+    let drafts = readDrafts();
+    drafts.filter(d => published.some(p => same(p, d))).forEach(d => removeDraft(d.id));
+    drafts = readDrafts();
+    all = [...published, ...drafts];
+    const owner = !!getToken();
+    $('levels').replaceChildren(...published.map((level, n) => {
+      const pending = drafts.some(d => d.id === level.id) ? ' (con cambios sin publicar)' : '';
+      return item(`${n + 1}. ${level.name}${pending}`, n, managing ? [
+        ['▲ Subir', () => move(level.id, -1)], ['▼ Bajar', () => move(level.id, 1)],
+        ['Nombre', () => rename(level)], ['Editar', edit(level)],
+        ['Borrar', () => confirm(`¿Borrar "${level.name}" para todos?`) &&
+          apply(a => a.filter(l => l.id !== level.id), `Borrar nivel: ${level.name}`)],
+      ] : []);
     }));
+    $('drafts').replaceChildren(...drafts.map((level, i) => item(level.name || 'Sin nombre', published.length + i, [
+      ['Editar', edit(level)],
+      ['Borrar', () => { if (confirm(`¿Borrar el borrador "${level.name}"?`)) { removeDraft(level.id); list(); } }],
+    ])));
+    $('drafts-title').hidden = !drafts.length;
+    $('manage').hidden = !owner;
+    $('manage').textContent = managing ? 'Terminar de gestionar' : 'Gestionar niveles';
+    $('hint').hidden = owner || !drafts.length;
     $('empty').hidden = all.length > 0;
   }
+
+  $('manage').onclick = () => { managing = !managing; list(); };
   $('add').onclick = () => {
     try {
       const level = parseLevel($('code').value.trim());
-      if (!addMine(level)) { $('msg').textContent = 'Este navegador no deja guardar.'; return; }
-      $('code').value = ''; $('msg').textContent = `Añadido: ${level.name}`; list();
-    } catch (e) { $('msg').textContent = 'Ese código no es un nivel válido.'; }
+      level.id ||= newId();
+      if (!saveDraft(level)) { say('Este navegador no deja guardar.'); return; }
+      $('code').value = ''; say(`Añadido a borradores: ${level.name}`); list();
+    } catch (e) { say('Ese código no es un nivel válido.'); }
   };
   list();
+  // Con llave se lee directamente de GitHub, sin esperar a que la web se actualice.
+  if (getToken()) fetchPublished().then(r => { published = r.list; if (!game) list(); }, e => say(e.message));
 
   runLoop(() => { if (game && started && !game.won) game.step(finger, tool); }, () => {
     if (!game) return;

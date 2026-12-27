@@ -6,10 +6,10 @@
 
   const KEY = 'melon-fabrica', GRID = 4;
   const EDIT_TOOLS = ['stone', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
-  let level = emptyLevel(), cells = decodeCells('');
+  let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
-    if (saved) { level = parseLevel(saved); cells = decodeCells(level.cells); }
+    if (saved) { level = parseLevel(saved); level.id ||= newId(); cells = decodeCells(level.cells); }
   } catch (e) { /* sin guardado: nivel vacío */ }
 
   let tool = 'stone', line = null, finger = null, game = null, playTool = 'sand';
@@ -19,6 +19,11 @@
   const data = () => { level.cells = encodeCells(cells); return JSON.stringify(level); };
   const store = () => { try { localStorage.setItem(KEY, data()); return true; } catch (e) { return false; } };
   const say = text => $('msg').textContent = text;
+  // Cada cambio queda guardado solo, como borrador de este nivel.
+  function keep() {
+    const ok = store() && saveDraft(level);
+    if (!ok) say('Este navegador no deja guardar: usa "Copiar código".');
+  }
 
   function refresh() { // vuelve a montar la escena parada
     level.cells = encodeCells(cells);
@@ -26,7 +31,7 @@
     preview.sprites = makeSprites(preview.melon.a, preview.melon.b);
   }
   const remember = () => { undo.push(data()); if (undo.length > 40) undo.shift(); };
-  function restore(text) { level = parseLevel(text); cells = decodeCells(level.cells); refresh(); syncForm(); }
+  function restore(text) { level = parseLevel(text); level.id ||= newId(); cells = decodeCells(level.cells); refresh(); syncForm(); }
 
   const snap = p => ({
     x: Math.max(CONFIG.wall, Math.min(CONFIG.width - CONFIG.wall, Math.round(p.x / GRID) * GRID)),
@@ -83,6 +88,7 @@
     else if (tool === 'erase') { eraseStrokes(p); brush(p, 'erase'); }
     else brush(p, tool);
     refresh();
+    if (kind === 'up') keep();
   }
 
   fingerOn(canvas, (kind, p) => {
@@ -113,19 +119,66 @@
     for (const t in TOOL_NAMES) $('n-' + t).value = level.tools[t] || 0;
   }
   $('name').oninput = () => level.name = $('name').value;
+  $('name').onchange = keep;
   for (const t in TOOL_NAMES) {
     $('n-' + t).oninput = () => level.tools[t] = Math.max(0, Math.round(+$('n-' + t).value || 0));
+    $('n-' + t).onchange = keep;
   }
 
   $('play').onclick = () => setPlaying(!game);
-  $('undo').onclick = () => { if (undo.length) restore(undo.pop()); };
-  $('new').onclick = () => { remember(); restore(JSON.stringify(emptyLevel())); say('Nivel nuevo (Deshacer recupera el anterior).'); };
-  $('save').onclick = () => say(store() ? 'Guardado en este navegador.' : 'Este navegador no deja guardar: usa "Copiar código".');
-  $('publish').onclick = () => {
-    level.cells = encodeCells(cells);
-    say(addMine(JSON.parse(data())) ? `"${level.name}" ya está en Niveles, en este navegador.` : 'Este navegador no deja guardar.');
-    scrollTo(0, 0);
+  $('undo').onclick = () => { if (undo.length) { restore(undo.pop()); keep(); } };
+  $('new').onclick = () => {
+    remember(); restore(JSON.stringify({ ...emptyLevel(), id: newId() }));
+    store(); say('Nivel nuevo. El anterior sigue en Niveles, en Borradores o en Publicados.');
   };
+
+  $('publish').onclick = async () => {
+    const copy = JSON.parse(data());
+    copy.name = copy.name.trim();
+    if (!copy.name) { say('Ponle un nombre antes de publicar.'); scrollTo(0, 0); return; }
+    if (!getToken()) { $('github').open = true; say('Para publicar, conecta antes tu llave de GitHub (abajo).'); scrollTo(0, 0); return; }
+    $('publish').disabled = true; say('Publicando…'); scrollTo(0, 0);
+    try {
+      await changePublished(list => {
+        const i = list.findIndex(l => l.id === copy.id);
+        if (i < 0) list.push(copy); else list[i] = copy;
+        return list;
+      }, `Publicar nivel: ${copy.name}`);
+      // si se siguió dibujando mientras tanto, esos cambios siguen como borrador
+      copy.id === level.id && data() === JSON.stringify(copy) && removeDraft(copy.id);
+      say(`"${copy.name}" publicado. La web tarda un par de minutos en enseñarlo a los demás.`);
+    } catch (e) { say('No se ha publicado. ' + e.message); }
+    $('publish').disabled = false;
+  };
+
+  const linked = () => {
+    $('linked').textContent = getToken() ? 'Conectado: ya puedes publicar y gestionar niveles.' : 'Sin conectar.';
+    $('unlink').hidden = !getToken();
+  };
+  $('link').onclick = async () => {
+    setToken($('token').value);
+    $('token').value = '';
+    if (getToken()) {
+      try { await fetchPublished(); say('Llave guardada.'); }
+      catch (e) { setToken(''); say(e.message); }
+    }
+    linked(); scrollTo(0, 0);
+  };
+  $('unlink').onclick = () => { setToken(''); linked(); say('Llave borrada de este navegador.'); };
+  linked();
+
+  // "Editar" desde la lista de niveles llega como fabrica.html?id=…
+  async function openFromList(id) {
+    let found = readDrafts().find(l => l.id === id);
+    if (!found && getToken()) {
+      try { found = (await fetchPublished()).list.find(l => l.id === id); } catch (e) { say(e.message); }
+    }
+    found ||= LEVELS.find(l => l.id === id);
+    history.replaceState(null, '', 'fabrica.html');
+    if (!found) { say('No encuentro ese nivel.'); return; }
+    remember(); restore(JSON.stringify(found)); store();
+    say(`Editando "${found.name}".`);
+  }
   $('copy').onclick = () => {
     const text = data();
     $('code').value = text; $('code-box').open = true; $('code').select();
@@ -133,7 +186,7 @@
       () => say('Copia el texto del cuadro y pégalo en el chat.'));
   };
   $('load').onclick = () => {
-    try { remember(); restore($('code').value.trim()); say('Nivel cargado.'); }
+    try { remember(); restore($('code').value.trim()); keep(); say('Nivel cargado.'); }
     catch (e) { undo.pop(); say('Ese código no es un nivel válido.'); }
   };
 
@@ -157,5 +210,7 @@
   }
 
   refresh(); syncForm(); pressed();
+  const wanted = new URLSearchParams(location.search).get('id');
+  if (wanted) openFromList(wanted);
   runLoop(() => { if (game && !game.won) game.step(finger, playTool); }, draw);
 })();

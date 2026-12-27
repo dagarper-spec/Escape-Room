@@ -1,20 +1,4 @@
 // Lo común a la fábrica y a los niveles: lienzo, dedo, bucle y partida.
-// Niveles que añade uno mismo: se quedan en este navegador.
-const MINE_KEY = 'melon-mis-niveles';
-function myLevels() {
-  try { return JSON.parse(localStorage.getItem(MINE_KEY) || '[]').map(l => parseLevel(JSON.stringify(l))); }
-  catch (e) { return []; }
-}
-function saveMine(list) {
-  try { localStorage.setItem(MINE_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
-}
-// Si ya hay uno con ese nombre, lo sustituye.
-function addMine(level) {
-  const list = myLevels(), i = list.findIndex(l => l.name === level.name);
-  if (i < 0) list.push(level); else list[i] = level;
-  return saveMine(list);
-}
-
 const TOOL_NAMES = { sand: '⏳ Arena', water: '💧 Agua', wood: '🪵 Madera', fire: '🔥 Fuego', steam: '💨 Vapor' };
 
 function fingerOn(canvas, on) {

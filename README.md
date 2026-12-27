@@ -12,7 +12,7 @@ Puzle de físicas con arena, agua y fuego. Se construye poco a poco desde cero: 
 | `src/physics/` | El melón |
 | `src/render/` | Dibujo |
 | `src/input/` | Controles de prueba |
-| `tests/` | `node tests/melon.test.js` `node tests/sand.test.js` `node tests/water.test.js` y `node tests/fire.test.js` `node tests/steam.test.js` `node tests/level.test.js` |
+| `tests/` | `node tests/melon.test.js` `node tests/sand.test.js` `node tests/water.test.js` y `node tests/fire.test.js` `node tests/steam.test.js` `node tests/level.test.js` `node tests/store.test.js` |
 | `archivo/movimientos/` | Modos de movimiento guardados |
 | `prototype/` | Prototipo original, solo de referencia |
 
