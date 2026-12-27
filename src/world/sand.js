@@ -208,8 +208,12 @@ function createSand(cfg) {
   // Cuánto del melón está bajo el agua (0 a 1), mirando la superficie a sus lados.
   function water(m, half) {
     const top = Math.max(0, Math.floor(m.y - m.b - 6)), bottom = Math.min(H - 1, Math.ceil(m.y + m.b + 1));
-    let sum = 0, found = 0, left = 0, right = 0;
+    let sum = 0, found = 0, left = 0, right = 0, walls = 0;
+    const mid = Math.max(0, Math.min(H - 1, Math.floor(m.y))) * W;
     for (let side = -1; side <= 1; side += 2) {
+      const next = Math.round(m.x + side * (half + 1) - 0.5);
+      // una pared pegada no es un lado "seco": ahí no cabe el agua
+      if (next < 0 || next >= W || solid[mid + next]) walls |= side < 0 ? 1 : 2;
       for (let k = 1; k <= 4; k++) {
         const x = Math.round(m.x + side * (half + k) - 0.5);
         if (x < 0 || x >= W) continue;
@@ -229,7 +233,7 @@ function createSand(cfg) {
     m.surface = sum / found;
     const depth = Math.max(-1, Math.min(1, (m.y - m.surface) / m.b)); // -1 fuera, 1 cubierto
     const under = 0.5 + (Math.asin(depth) + depth * Math.sqrt(1 - depth * depth)) / Math.PI;
-    return under * (left && right ? 1 : 0.6);
+    return under * ((left || walls & 1) && (right || walls & 2) ? 1 : 0.6);
   }
 
   // Empuje del vapor retenido bajo el melón: cantidad (0 a 1) y hacia qué lado está.
