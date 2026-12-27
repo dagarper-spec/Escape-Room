@@ -57,6 +57,9 @@ async function github(method, body) {
   }[reply.status] || `GitHub respondió con el error ${reply.status}.`), { status: reply.status });
 }
 
+// GitHub pide el archivo en base64 (con acentos y emojis, byte a byte).
+const encodeList = list => btoa(Array.from(new TextEncoder().encode(levelsFile(list)), b => String.fromCharCode(b)).join(''));
+
 async function fetchPublished() {
   const file = await github('GET');
   const bytes = Uint8Array.from(atob(file.content.replace(/\s/g, '')), c => c.charCodeAt(0));
@@ -66,8 +69,9 @@ async function fetchPublished() {
 // Comprueba el permiso de escritura sin cambiar nada: se envía con una versión
 // inventada, así que GitHub la rechaza (409 o 422) solo si la llave puede escribir.
 async function checkWrite() {
-  await fetchPublished();
-  try { await github('PUT', { message: 'Comprobar llave', content: '', sha: '0'.repeat(40), branch: BRANCH }); }
+  const { list } = await fetchPublished();
+  // Se manda la lista tal cual: aunque llegara a aceptarse, no se perdería nada.
+  try { await github('PUT', { message: 'Comprobar llave', content: encodeList(list), sha: '0'.repeat(40), branch: BRANCH }); }
   catch (e) { if (e.status !== 409 && e.status !== 422) throw e; }
 }
 
@@ -75,8 +79,7 @@ async function checkWrite() {
 async function changePublished(change, message) {
   const { list, sha } = await fetchPublished();
   const next = change(list);
-  const bytes = new TextEncoder().encode(levelsFile(next));
-  await github('PUT', { message, sha, branch: BRANCH, content: btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')) });
+  await github('PUT', { message, sha, branch: BRANCH, content: encodeList(next) });
   return next;
 }
 if (typeof module !== 'undefined') {
