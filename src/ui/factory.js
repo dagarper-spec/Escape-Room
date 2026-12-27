@@ -159,7 +159,8 @@
     setToken($('token').value);
     $('token').value = '';
     if (getToken()) {
-      try { await fetchPublished(); say('Llave guardada.'); }
+      say('Comprobando la llave…');
+      try { await checkWrite(); say('Llave comprobada: puedes publicar.'); }
       catch (e) { setToken(''); say(e.message); }
     }
     linked(); scrollTo(0, 0);

@@ -49,18 +49,26 @@ async function github(method, body) {
     });
   } catch (e) { throw new Error('No hay conexión con GitHub.'); }
   if (reply.ok) return reply.json();
-  throw new Error({
+  throw Object.assign(new Error({
     401: 'La llave no vale o ha caducado.',
-    403: 'La llave no tiene permiso para escribir en el repositorio.',
+    403: 'La llave no tiene permiso para escribir. En GitHub, edítala y pon "Contents" en "Read and write" solo para Escape-Room.',
     404: 'La llave no llega a este repositorio.',
     409: 'La lista cambió a la vez. Inténtalo otra vez.',
-  }[reply.status] || `GitHub respondió con el error ${reply.status}.`);
+  }[reply.status] || `GitHub respondió con el error ${reply.status}.`), { status: reply.status });
 }
 
 async function fetchPublished() {
   const file = await github('GET');
   const bytes = Uint8Array.from(atob(file.content.replace(/\s/g, '')), c => c.charCodeAt(0));
   return { list: readLevelsFile(new TextDecoder().decode(bytes)), sha: file.sha };
+}
+
+// Comprueba el permiso de escritura sin cambiar nada: se envía con una versión
+// inventada, así que GitHub la rechaza (409 o 422) solo si la llave puede escribir.
+async function checkWrite() {
+  await fetchPublished();
+  try { await github('PUT', { message: 'Comprobar llave', content: '', sha: '0'.repeat(40), branch: BRANCH }); }
+  catch (e) { if (e.status !== 409 && e.status !== 422) throw e; }
 }
 
 // Lee la lista más reciente, le aplica el cambio y la guarda.
@@ -72,5 +80,5 @@ async function changePublished(change, message) {
   return next;
 }
 if (typeof module !== 'undefined') {
-  module.exports = { levelsFile, readLevelsFile, changePublished, fetchPublished, readDrafts, saveDraft, removeDraft, setToken };
+  module.exports = { levelsFile, readLevelsFile, changePublished, fetchPublished, checkWrite, readDrafts, saveDraft, removeDraft, setToken };
 }
