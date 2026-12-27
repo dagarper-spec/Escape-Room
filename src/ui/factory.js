@@ -187,13 +187,20 @@
     if (!getToken()) { $('github').open = true; say('Para publicar, conecta antes tu llave de GitHub (abajo).'); scrollTo(0, 0); return; }
     $('publish').disabled = true; say('Publicando…'); scrollTo(0, 0);
     try {
+      const oldId = copy.id;
       await changePublished(list => {
-        const i = list.findIndex(l => l.id === copy.id);
-        if (i < 0) list.push(copy); else list[i] = copy;
+        const i = list.findIndex(l => l.id === oldId);
+        // solo se sustituye el mismo nivel: con otro nombre o modo se publica aparte
+        if (i >= 0 && list[i].name === copy.name && list[i].mode === copy.mode) list[i] = copy;
+        else { if (i >= 0) copy.id = newId(); list.push(copy); }
         return list;
       }, `Publicar nivel: ${copy.name}`);
       // si se siguió dibujando mientras tanto, esos cambios siguen como borrador
-      copy.id === level.id && data() === JSON.stringify(copy) && removeDraft(copy.id);
+      if (level.id === oldId) {
+        level.id = copy.id;
+        if (data() === JSON.stringify(copy)) removeDraft(oldId); else if (copy.id !== oldId) { removeDraft(oldId); keep(); }
+      }
+      store();
       say(`"${copy.name}" publicado. La web tarda un par de minutos en enseñarlo a los demás.`);
     } catch (e) { say('No se ha publicado. ' + e.message); }
     $('publish').disabled = false;
