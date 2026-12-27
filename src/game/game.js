@@ -2,13 +2,17 @@
 if (typeof module !== 'undefined') {
   var { buildRoom, segment } = require('../world/room.js');
   var { createSand } = require('../world/sand.js');
-  var { createMelon, stepMelon, push, halfLength } = require('../physics/melon.js');
+  var { createMelon, stepMelon, push, wake, halfLength } = require('../physics/melon.js');
   var levelData = require('../world/level.js'); // en el navegador ya están cargados
   var { decodeCells } = levelData;
 }
 
 const EXIT_REACH = 6; // a esta distancia del centro, el melón ha salido
 const SPIKE_REACH = 1.2; // los pinchos asoman esto sobre su línea
+const BUTTON_HALF = 5;   // medio ancho de un botón
+const BUTTON_SAND = 10;  // granos encima que lo mantienen pulsado
+const DOOR_SPEED = 40;   // unidades por segundo
+const DOOR_STUB = 1.5;   // lo que sigue asomando con la puerta abierta
 
 const line = ([x0, y0, x1, y1]) => segment(x0, y0, x1 === x0 && y1 === y0 ? x1 + 0.1 : x1, y1);
 
@@ -21,12 +25,14 @@ function buildLevelRoom(level, cfg) {
   room.strokes = level.strokes.map(s => Object.assign(line(s), { r: typeof STROKE_R !== 'undefined' ? STROKE_R : levelData.STROKE_R }));
   room.rocks = (level.rocks || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1 }));
   room.spikes = (level.spikes || []).map(s => Object.assign(line(s), { r: 1 }));
-  room.segments.push(...room.strokes, ...room.rocks);
+  room.buttons = (level.buttons || []).map(([x, y]) => ({ x, y, down: false, plate: line([x - 4, y, x + 4, y]) }));
+  room.doors = (level.doors || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, open: 0 }));
+  room.segments.push(...room.strokes, ...room.rocks, ...room.doors);
   room.exit = isRoom ? null : level.exit;
   return room;
 }
 
-// ¿Toca el melón algún pincho?
+// ¿Toca el melón alguna de estas líneas? (pinchos y botones)
 function pricked(m, spikes) {
   const off = halfLength(m) - m.b, ax = Math.cos(m.angle) * off, ay = Math.sin(m.angle) * off;
   return spikes.some(g => [-1, 0, 1].some(end => {
@@ -34,6 +40,35 @@ function pricked(m, spikes) {
     const t = Math.max(0, Math.min(g.len, (cx - g.x0) * g.tx + (cy - g.y0) * g.ty));
     return Math.hypot(cx - g.x0 - g.tx * t, cy - g.y0 - g.ty * t) < m.b + SPIKE_REACH;
   }));
+}
+
+// ¿Está el melón dentro del hueco que ocuparía la puerta al bajar?
+function underDoor(m, d, bottom) {
+  const off = halfLength(m) - m.b, ax = Math.cos(m.angle) * off, ay = Math.sin(m.angle) * off;
+  return [-1, 0, 1].some(end => {
+    const cx = m.x + ax * end, cy = m.y + ay * end;
+    return Math.hypot(cx - Math.max(d.x0, Math.min(d.x1, cx)), cy - Math.max(d.y0, Math.min(bottom, cy))) < m.b;
+  });
+}
+
+// Botones pulsados por el melón o por arena; con alguno pulsado suben las puertas.
+// Al soltarlos bajan, pero nunca aplastan al melón.
+function stepDoors(room, sand, melon, dt) {
+  let pressed = false;
+  for (const b of room.buttons) {
+    b.down = pricked(melon, [b.plate]) || sand.weight(b.x - BUTTON_HALF, b.y - 4, b.x + BUTTON_HALF, b.y) >= BUTTON_SAND;
+    pressed ||= b.down;
+  }
+  for (const d of room.doors) {
+    const travel = Math.max(0, d.full - d.y0 - DOOR_STUB), target = pressed ? 1 : 0;
+    if (d.open === target || !travel) continue;
+    const move = DOOR_SPEED * dt / travel;
+    const open = pressed ? Math.min(1, d.open + move) : Math.max(0, d.open - move);
+    if (!pressed && underDoor(melon, d, d.full - open * travel)) continue;
+    d.open = open; d.y1 = d.full - open * travel;
+    sand.gate(d);
+    if (melon.pinned) wake(melon);
+  }
 }
 
 // "carried": el melón tal como salió de la habitación anterior.
@@ -46,6 +81,7 @@ function createGame(level, base, carried) {
   const cells = decodeCells(level.cells);
   if (isRoom) for (let y = 0; y < cfg.height; y++) cells.fill(0, y * cfg.width, y * cfg.width + 16);
   sand.load(cells);
+  room.doors.forEach(d => sand.gate(d));
   const melon = createMelon(level.melon.x, level.melon.y, 0, cfg);
   if (carried) { // entra por la izquierda a la misma altura y con la misma velocidad
     const contacts = melon.contacts;
@@ -71,6 +107,7 @@ function createGame(level, base, carried) {
       if (finger && budget[tool] > 0) {
         budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool]);
       }
+      if (room.buttons.length) stepDoors(room, sand, melon, cfg.step);
       sand.step(melon, halfLength(melon), hit);
       stepMelon(melon, room.segments, cfg, sand);
       sand.displace(melon, halfLength(melon));

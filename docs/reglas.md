@@ -42,5 +42,5 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 ## Siguiente
 1. Hecho: roca en bloques y tubo de metal. El melón vuelca al asomar por el borde de una pieza dibujada.
 2. Modo historia **(en pruebas)**: habitaciones de una pantalla, sin paredes; el melón pasa a la siguiente a la misma altura y velocidad; franja de entrada libre; materiales propios de cada habitación; pinchos y reintentar; cronómetro y récord. Una sola fábrica con selector.
-3. Objetos de uno en uno: botón con puerta, colchoneta, cinta, ventilador, balancín, catapulta.
+3. Objetos de uno en uno: botón con puerta **(en pruebas)**, colchoneta, cinta, ventilador, balancín, catapulta. El botón lo pulsan el melón o la arena posada; cualquier botón abre todas las puertas del nivel, que bajan al soltarlo sin aplastar al melón.
 

@@ -4,8 +4,8 @@
   const canvas = $('game'), ctx = canvas.getContext('2d');
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
-  const KEY = 'melon-fabrica', GRID = 4;
-  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
+  const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16;
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -60,10 +60,14 @@
     for (const key of ['strokes', 'spikes']) {
       level[key] = (level[key] || []).filter(s => s[0] > ENTRY || s[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, keepX(c), d]);
     }
-    level.rocks = (level.rocks || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
+    for (const key of ['rocks', 'doors']) level[key] = (level[key] || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
+    level.buttons = (level.buttons || []).filter(b => b[0] > ENTRY);
   }
   function eraseStrokes(p) {
-    level.rocks = (level.rocks || []).filter(([x0, y0, x1, y1]) => p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1);
+    const miss = ([x0, y0, x1, y1]) => p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1;
+    level.rocks = (level.rocks || []).filter(miss);
+    level.doors = (level.doors || []).filter(miss);
+    level.buttons = (level.buttons || []).filter(([x, y]) => Math.abs(p.x - x) > 6 || Math.abs(p.y - y) > 4);
     const far = ([x0, y0, x1, y1]) => {
       const dx = x1 - x0, dy = y1 - y0;
       const t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.y - y0) * dy) / (dx * dx + dy * dy || 1)));
@@ -96,9 +100,29 @@
     return [x0, y0, Math.min(x1, CONFIG.width - CONFIG.wall), Math.min(y1, CONFIG.floor)];
   }
 
+  // La puerta se traza como un bloque, con altura de sobra para que quepa el melón.
+  function door(a, b) {
+    const [x0, y0, x1, y1] = block(a, b);
+    const bottom = Math.min(CONFIG.floor, Math.max(y1, y0 + DOOR_MIN));
+    return [x0, Math.min(y0, bottom - DOOR_MIN), x1, bottom];
+  }
+  // El botón cae desde donde se toca hasta la roca, tubo o suelo que haya debajo.
+  function place(p) {
+    const x = Math.max(minX() + 5, Math.min(CONFIG.width - CONFIG.wall - 5, Math.round(p.x)));
+    let y = Math.max(0, Math.round(p.y));
+    const solid = () => (level.rocks || []).some(([x0, y0, x1, y1]) => x > x0 && x < x1 && y >= y0 && y < y1) ||
+      level.strokes.some(([x0, y0, x1, y1]) => {
+        const dx = x1 - x0, dy = y1 - y0;
+        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(x - x0 - dx * t, y - y0 - dy * t) <= STROKE_R;
+      });
+    while (y < CONFIG.floor && !solid()) y++;
+    level.buttons = [...(level.buttons || []).filter(b => Math.abs(b[0] - x) > 10 || b[1] !== y), [x, y]];
+  }
+
   function edit(kind, p) {
     if (kind === 'down') remember();
-    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes') {
+    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes' || tool === 'door') {
       if (kind === 'down') line = { a: snap(p), b: snap(p) };
       if (!line) return;
       line.b = snap(p);
@@ -109,13 +133,19 @@
       if (tool === 'stone') level.strokes.push([a.x, a.y, b.x, b.y]);
       else if (tool === 'spikes') (level.spikes ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'rock') (level.rocks ||= []).push(block(a, b));
+      else if (tool === 'door') (level.doors ||= []).push(door(a, b));
       else woodLine(a, b);
-    } else if (tool === 'melon') level.melon = inside(p);
+    } else if (tool === 'button') place(p);
+    else if (tool === 'melon') level.melon = inside(p);
     else if (tool === 'exit') level.exit = inside(p);
     else if (tool === 'erase') { eraseStrokes(p); brush(p, 'erase'); }
     else brush(p, tool);
     refresh();
-    if (kind === 'up') keep();
+    if (kind === 'up') {
+      keep();
+      if (level.doors?.length && !level.buttons?.length) say('La puerta necesita un botón para abrirse.');
+      else if ($('msg').textContent.startsWith('La puerta')) say('');
+    }
   }
 
   fingerOn(canvas, (kind, p) => {
@@ -263,8 +293,8 @@
         for (let x = GRID * 2; x < CONFIG.width - CONFIG.wall; x += GRID * 2) ctx.fillRect(x - 0.25, y - 0.25, 0.5, 0.5);
       }
     }
-    if (line && tool === 'rock') {
-      ctx.fillStyle = 'rgba(153,150,170,.6)';
+    if (line && (tool === 'rock' || tool === 'door')) {
+      ctx.fillStyle = tool === 'door' ? 'rgba(196,106,69,.6)' : 'rgba(153,150,170,.6)';
       ctx.fillRect(Math.min(line.a.x, line.b.x), Math.min(line.a.y, line.b.y),
         Math.abs(line.b.x - line.a.x) || GRID, Math.abs(line.b.y - line.a.y) || GRID);
     } else if (line) {

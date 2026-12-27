@@ -9,7 +9,8 @@ const isSand = c => c > 0 && c < WATER;
 function createSand(cfg) {
   const W = cfg.width, H = cfg.height, N = W * H;
   const cells = new Uint8Array(N);    // 0 vacío, 1..3 arena, 4 agua, 5 madera, 6 ardiendo, 7 llama, 8 vapor
-  const solid = new Uint8Array(N);    // terreno fijo de la sala
+  const solid = new Uint8Array(N);    // terreno de la sala y puertas
+  const base = new Uint8Array(N);     // terreno sin las puertas
   const moving = new Uint8Array(N);   // grano en movimiento: puede empujar
   const anchored = new Uint8Array(N); // apoyado en el suelo: puede sostener al melón
   const done = new Uint8Array(N);     // ya actualizado en este paso
@@ -30,6 +31,7 @@ function createSand(cfg) {
       const rock = (room.rocks || []).some(g => cx > g.x0 && cx < g.x1 && cy > g.y0 && cy < g.y1);
       solid[y * W + x] = rock || cy > cfg.floor || cx < cfg.wall || cx > W - cfg.wall || ramp || stroke ? 1 : 0;
     }
+    base.set(solid);
   }
 
   function place(m, half) {
@@ -382,6 +384,28 @@ function createSand(cfg) {
     return used;
   }
 
+  // Puerta: maciza de y0 a y1; el hueco que deja hasta "full" vuelve a ser el terreno.
+  function gate({ x0, y0, x1, y1, full }) {
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, full); y++) {
+      for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x++) {
+        const i = y * W + x, shut = y + 0.5 < y1;
+        solid[i] = shut ? 1 : base[i];
+        if (shut) { cells[i] = 0; anchored[i] = moving[i] = 0; }
+      }
+    }
+  }
+
+  // Arena ya posada dentro de un rectángulo: lo que pesa sobre un botón.
+  function weight(x0, y0, x1, y1) {
+    let n = 0;
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y++) {
+      for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x++) {
+        if (isSand(cells[y * W + x]) && !moving[y * W + x]) n++;
+      }
+    }
+    return n;
+  }
+
   function erase(px, py, radius) {
     for (let y = Math.max(0, Math.floor(py - radius)); y <= Math.min(H - 1, py + radius); y++) {
       for (let x = Math.max(0, Math.floor(px - radius)); x <= Math.min(W - 1, px + radius); x++) {
@@ -391,6 +415,6 @@ function createSand(cfg) {
     }
   }
 
-  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase };
+  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight };
 }
 if (typeof module !== 'undefined') module.exports = { createSand };

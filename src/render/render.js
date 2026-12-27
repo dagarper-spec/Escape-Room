@@ -402,6 +402,31 @@ function drawRocks(ctx, rocks, cfg) {
   ctx.drawImage(rockLayer, 0, 0, W, H);
 }
 
+// Puerta: persiana metálica que sube hacia su dintel; el piloto se pone verde al abrir.
+function drawDoors(ctx, doors) {
+  for (const d of doors || []) {
+    const { x0, y0, x1, y1 } = d, w = x1 - x0, h = y1 - y0;
+    ctx.fillStyle = '#2b1d1a'; ctx.fillRect(x0, y0, w, h);
+    ctx.fillStyle = '#9a4a34'; ctx.fillRect(x0 + 0.5, y0, w - 1, Math.max(0, h - 0.5));
+    for (let y = y1 - 3; y > y0; y -= 3) { // lamas, ancladas al borde que sube
+      ctx.fillStyle = '#c46a45'; ctx.fillRect(x0 + 0.5, y, w - 1, 0.6);
+      ctx.fillStyle = '#5c2a20'; ctx.fillRect(x0 + 0.5, y + 0.6, w - 1, 0.5);
+    }
+    ctx.fillStyle = '#3a3f4f'; ctx.fillRect(x0 - 0.5, y0 - 0.5, w + 1, 2);
+    ctx.fillStyle = d.open > 0 ? '#4ade80' : '#f87171'; ctx.fillRect(x0 + w / 2 - 0.75, y0, 1.5, 1);
+  }
+}
+
+// Botón: placa a ras de su apoyo; se hunde y cambia de color al pulsarlo.
+function drawButtons(ctx, buttons) {
+  for (const b of buttons || []) {
+    const top = b.down ? 0.7 : 2;
+    ctx.fillStyle = '#2a2e3b'; ctx.fillRect(b.x - 5, b.y - 0.8, 10, 1.6);
+    ctx.fillStyle = b.down ? '#16a34a' : '#dc2626'; ctx.fillRect(b.x - 4, b.y - top, 8, top);
+    ctx.fillStyle = b.down ? '#86efac' : '#fca5a5'; ctx.fillRect(b.x - 4, b.y - top, 8, 0.5);
+  }
+}
+
 // La salida: una meta con bandera de cuadros y un aro que late.
 function drawExit(ctx, exit) {
   const t = Date.now() / 1000, beat = Math.sin(t * 4), { x, y } = exit;
@@ -443,6 +468,8 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   drawRocks(ctx, room.rocks, cfg);
   drawStrokes(ctx, room.strokes);
   drawSpikes(ctx, room.spikes);
+  drawDoors(ctx, room.doors);
+  drawButtons(ctx, room.buttons);
   if (room.exit) drawExit(ctx, room.exit);
   const t = performance.now() / 1000;
   drawCells(ctx, sand, t, view?.still);
