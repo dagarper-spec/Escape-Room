@@ -77,7 +77,7 @@ function paintMelon(sp, yaw, roll) {
 let scenery, sceneryKey = '';
 function drawScenery(ctx, room, cfg) {
   const { width: W, height: H, floor: F, wall: w } = cfg;
-  const key = `${cfg.rampDeg} ${room.rampTop}`;
+  const key = `${cfg.rampDeg} ${room.rampTop} ${w}`;
   if (key !== sceneryKey) {
     sceneryKey = key;
     scenery = document.createElement('canvas');
@@ -94,11 +94,16 @@ function drawScenery(ctx, room, cfg) {
 const noise = n => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v); };
 
 function paintOrchard(g, cfg) {
-  const { width: W, floor: F } = cfg;
+  paintSky(g, cfg.width);
+  paintHills(g, cfg);
+  paintField(g, cfg);
+}
+
+function paintSky(g, wide) {
   const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
   // cielo en franjas
   ['#1d1b3a', '#2a2148', '#3d2752', '#572e58', '#733858', '#8f4553', '#a8574f', '#bd6d4d']
-    .forEach((color, i) => box(color, 0, i * 9.5, W, 10));
+    .forEach((color, i) => box(color, 0, i * 9.5, wide, 10));
   // sol poniéndose y nubes
   for (const [r, color] of [[15, 'rgba(255,170,90,.14)'], [11, 'rgba(255,180,90,.22)'], [7.5, '#f2a65a']]) {
     for (let y = -r; y <= r; y += 0.5) {
@@ -110,6 +115,11 @@ function paintOrchard(g, cfg) {
     box('rgba(255,160,120,.16)', x, y, len, 1.5);
     box('rgba(255,160,120,.16)', x + 4, y - 1.5, len * 0.55, 1.5);
   }
+}
+
+function paintHills(g, cfg) {
+  const { width: W, floor: F } = cfg;
+  const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
   // colinas
   const hill = (color, base, amp, freq, shift) => {
     for (let x = 0; x < W; x++) {
@@ -128,6 +138,11 @@ function paintOrchard(g, cfg) {
     for (let i = 0; i < 6; i++) box('#8a4a45', x - r + noise(x + i) * r * 2, y - 8 + noise(y + i) * 8, 1, 1);
   }
   hill('#3b2a3b', 80, 2.5, 0.09, 4);
+}
+
+function paintField(g, cfg) {
+  const { width: W, floor: F } = cfg;
+  const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
   // valla y surcos
   for (let x = 6; x < W - 4; x += 9) box('#4d3238', x, 77 + noise(x), 1.5, 9);
   box('#4d3238', 4, 79.5, W - 8, 1); box('#4d3238', 4, 83, W - 8, 1);
@@ -135,6 +150,66 @@ function paintOrchard(g, cfg) {
   for (let x = 5; x < W - 4; x += 4) {
     const h = 1.5 + noise(x) * 2.5;
     box('#33402f', x, F - h, 2, h); box('#3f4c33', x + 0.5, F - h - 1, 1, 1);
+  }
+}
+
+// Fondo de la historia en tres capas que se mueven a distinta velocidad.
+let layers;
+function drawStoryBackdrop(ctx, cfg, scroll, wide) {
+  const { width: W, height: H } = cfg;
+  if (!layers) {
+    const layer = (w, paint) => {
+      const cv = document.createElement('canvas');
+      cv.width = w * 2; cv.height = H * 2;
+      const g = cv.getContext('2d');
+      g.scale(2, 2); paint(g);
+      return cv;
+    };
+    layers = [layer(wide, g => paintSky(g, wide)), layer(W, g => paintHills(g, cfg)), layer(W, g => paintField(g, cfg))];
+  }
+  ctx.drawImage(layers[0], 0, 0, wide, H);
+  // las capas cercanas se repiten en espejo para que no se note la unión
+  [[layers[1], 0.3], [layers[2], 0.65]].forEach(([image, speed]) => {
+    const shift = scroll * speed;
+    for (let i = Math.floor(shift / W); i * W - shift < wide; i++) {
+      ctx.save();
+      ctx.translate(i * W - shift, 0);
+      if (i & 1) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(image, 0, 0, W, H);
+      ctx.restore();
+    }
+  });
+}
+
+// El suelo de una habitación, sin paredes, para que una empalme con la otra.
+let soilLayer;
+function drawSoil(ctx, cfg) {
+  const { width: W, height: H } = cfg;
+  if (!soilLayer) {
+    soilLayer = document.createElement('canvas');
+    soilLayer.width = W * 2; soilLayer.height = H * 2;
+    const g = soilLayer.getContext('2d');
+    g.scale(2, 2);
+    paintSoil(g, { rampTop: 0 }, { ...cfg, wall: 0, rampDeg: 0 });
+  }
+  ctx.drawImage(soilLayer, 0, 0, W, H);
+}
+
+// Pinchos: una fila de puntas que miran hacia arriba; en vertical, al lado según se trace.
+function drawSpikes(ctx, spikes) {
+  if (!spikes) return;
+  for (const g of spikes) {
+    const flip = g.tx < 0 ? -1 : 1; // en vertical manda el sentido del trazo
+    const nx = g.ty * flip, ny = -g.tx * flip;
+    const count = Math.max(1, Math.round(g.len / 3)), w = g.len / count;
+    for (let i = 0; i < count; i++) {
+      const x = g.x0 + g.tx * w * i, y = g.y0 + g.ty * w * i;
+      ctx.fillStyle = '#dbe4f0';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + g.tx * w / 2 + nx * 3.2, y + g.ty * w / 2 + ny * 3.2);
+      ctx.lineTo(x + g.tx * w, y + g.ty * w); ctx.fill();
+    }
+    ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1.6; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(g.x0, g.y0); ctx.lineTo(g.x1, g.y1); ctx.stroke();
   }
 }
 
@@ -169,7 +244,7 @@ function makeLayer(w, h) {
   return [cv, g, g.createImageData(w, h)];
 }
 
-function drawCells(ctx, sand, t) {
+function drawCells(ctx, sand, t, quiet) {
   const { W, H, cells } = sand;
   if (!cellCanvas) {
     [cellCanvas, cellCtx, cellImage] = makeLayer(W * CELL_PX, H * CELL_PX);
@@ -223,7 +298,7 @@ function drawCells(ctx, sand, t) {
         fire = true;
         const g = ((y >> 1) * (W / 2) + (x >> 1)) * 4;
         glow[g] = 255; glow[g + 1] = 120; glow[g + 2] = 30; glow[g + 3] = Math.min(255, glow[g + 3] + 90);
-        if (Math.random() < 0.004) spark(x + 0.5, y, Math.random() * 8 - 4, -10 - Math.random() * 16, 0.5 + Math.random() * 0.7, 0);
+        if (!quiet && Math.random() < 0.004) spark(x + 0.5, y, Math.random() * 8 - 4, -10 - Math.random() * 16, 0.5 + Math.random() * 0.7, 0);
       }
     }
   }
@@ -294,13 +369,14 @@ function drawStrokes(ctx, strokes) {
 }
 
 // Roca: se dibuja una vez en una capa aparte y solo se rehace si cambian los bloques.
-let rockLayer, rockKey = '';
+const rockLayers = new Map();
 function drawRocks(ctx, rocks, cfg) {
   if (!rocks || !rocks.length) return;
   const { width: W, height: H } = cfg, key = JSON.stringify(rocks);
-  if (key !== rockKey) {
-    rockKey = key;
-    rockLayer = document.createElement('canvas');
+  let rockLayer = rockLayers.get(key);
+  if (!rockLayer) {
+    if (rockLayers.size > 8) rockLayers.clear();
+    rockLayers.set(key, rockLayer = document.createElement('canvas'));
     rockLayer.width = W * 2; rockLayer.height = H * 2;
     const g = rockLayer.getContext('2d');
     g.scale(2, 2);
@@ -354,16 +430,23 @@ function drawShadow(ctx, melon) {
   }
 }
 
-function drawScene(ctx, room, melon, sprites, cfg, sand) {
+// view (solo en la historia): el fondo y la posición ya vienen puestos;
+// view.still = habitación vecina, sin melón ni partículas.
+function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   const { width: W, height: H, floor: F, wall: w } = cfg;
-  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  if (view) drawSoil(ctx, cfg);
+  else {
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    drawScenery(ctx, room, cfg);
+  }
   ctx.imageSmoothingEnabled = false;
-  drawScenery(ctx, room, cfg);
   drawRocks(ctx, room.rocks, cfg);
   drawStrokes(ctx, room.strokes);
+  drawSpikes(ctx, room.spikes);
   if (room.exit) drawExit(ctx, room.exit);
   const t = performance.now() / 1000;
-  drawCells(ctx, sand, t);
+  drawCells(ctx, sand, t, view?.still);
+  if (view?.still) return;
   drawShadow(ctx, melon);
   paintMelon(sprites, melon.yaw, melon.angle + melon.face);
   const size = sprites.n / MELON_PX, snap = v => Math.round(v * MELON_PX) / MELON_PX;

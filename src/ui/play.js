@@ -1,10 +1,11 @@
 // Lo común a la fábrica y a los niveles: lienzo, dedo, bucle y partida.
 const TOOL_NAMES = { sand: '⏳ Arena', water: '💧 Agua', wood: '🪵 Madera', fire: '🔥 Fuego', steam: '💨 Vapor' };
 
-function fingerOn(canvas, on) {
+// width: ancho visible en unidades del juego (la historia ve algo más que una habitación).
+function fingerOn(canvas, on, width = CONFIG.width) {
   const point = e => {
     const r = canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / r.width * CONFIG.width, y: (e.clientY - r.top) / r.height * CONFIG.height };
+    return { x: (e.clientX - r.left) / r.width * width, y: (e.clientY - r.top) / r.height * CONFIG.height };
   };
   let down = false;
   canvas.addEventListener('pointerdown', e => { down = true; canvas.setPointerCapture(e.pointerId); on('down', point(e)); });

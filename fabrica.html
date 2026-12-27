@@ -10,12 +10,14 @@
 <main>
 <a class="home" href="index.html">‹ Portada</a>
 <h1>Fábrica <span id="state"></span></h1>
+<div class="buttons"><button id="m-level">Nivel</button><button id="m-room">Habitación de historia</button></div>
+<p id="mode-help"></p>
 <canvas id="game"></canvas>
 <div class="buttons"><button id="play">▶ Probar</button></div>
 <div class="buttons tools" id="play-tools" hidden></div>
 <p id="msg" role="status"></p>
 <div id="edit-panel">
-<div class="buttons tools"><button id="t-stone">🔩 Tubo</button><button id="t-rock">🪨 Roca</button><button id="t-wood">🪵 Madera</button><button id="t-sand">⏳ Arena</button><button id="t-water">💧 Agua</button><button id="t-fire">🔥 Fuego</button><button id="t-melon">🍈 Melón</button><button id="t-exit">⭐ Salida</button><button id="t-erase">Borrar</button></div>
+<div class="buttons tools"><button id="t-stone">🔩 Tubo</button><button id="t-rock">🪨 Roca</button><button id="t-spikes">🔺 Pinchos</button><button id="t-wood">🪵 Madera</button><button id="t-sand">⏳ Arena</button><button id="t-water">💧 Agua</button><button id="t-fire">🔥 Fuego</button><button id="t-melon">🍈 Melón</button><button id="t-exit">⭐ Salida</button><button id="t-erase">Borrar</button></div>
 <div class="buttons"><button id="undo">Deshacer</button><button id="new">Nuevo</button><button id="copy">Copiar código</button></div>
 <p>El tubo de metal y la madera se trazan arrastrando. La roca hace bloques: arrastra de una esquina a la otra. La arena, el agua y el fuego se pintan. Toca para colocar el melón y la salida.</p>
 <label>Nombre <input id="name" type="text" maxlength="40"></label>
@@ -51,12 +53,12 @@
 <script src="src/world/room.js?v=55822788"></script>
 <script src="src/world/sand.js?v=e9e9bb04"></script>
 <script src="src/physics/melon.js?v=cd57121e"></script>
-<script src="src/render/render.js?v=bd6f638c"></script>
-<script src="src/world/level.js?v=74193c3b"></script>
+<script src="src/render/render.js?v=1354d3b8"></script>
+<script src="src/world/level.js?v=4f316cf1"></script>
 <script src="src/core/store.js?v=7c88612e"></script>
-<script src="src/game/game.js?v=12489e29"></script>
-<script src="src/ui/play.js?v=834601a6"></script>
+<script src="src/game/game.js?v=ad772fc1"></script>
+<script src="src/ui/play.js?v=c2365f72"></script>
 <script src="levels/levels.js"></script>
-<script src="src/ui/factory.js?v=a75b6b38"></script>
+<script src="src/ui/factory.js?v=54b92bf5"></script>
 </body>
 </html>

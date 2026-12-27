@@ -1,6 +1,8 @@
 // Un nivel es solo datos: qué hay y dónde, nunca cómo se ve.
 const STROKE_R = 1.5; // medio grosor de los trazos de piedra
 const SIZE = 140 * 100;
+// Habitación de historia: franja de entrada a la izquierda que se deja libre.
+const ENTRY = 16;
 
 function emptyLevel() {
   return {
@@ -8,6 +10,7 @@ function emptyLevel() {
     melon: { x: 20, y: 20 }, exit: { x: 120, y: 82 },
     strokes: [],                 // tubos de metal: [x0, y0, x1, y1]
     rocks: [],                   // bloques de roca: [x0, y0, x1, y1] (esquinas)
+    spikes: [],                  // pinchos: [x0, y0, x1, y1]
     cells: '',                   // materiales comprimidos
     tools: { sand: 300, water: 0, wood: 0, fire: 0, steam: 0 }, // lo que puede gastar el jugador
   };
@@ -37,7 +40,7 @@ function parseLevel(text) {
   const level = JSON.parse(text);
   const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y);
   if (level.v !== 1 || !point(level.melon) || !point(level.exit) || !Array.isArray(level.strokes) ||
-      typeof level.cells !== 'string' || !level.tools || !Array.isArray(level.rocks || [])) throw new Error('No es un nivel');
+      typeof level.cells !== 'string' || !level.tools || !Array.isArray(level.rocks || []) || !Array.isArray(level.spikes || [])) throw new Error('No es un nivel');
   return level;
 }
-if (typeof module !== 'undefined') module.exports = { STROKE_R, emptyLevel, encodeCells, decodeCells, parseLevel };
+if (typeof module !== 'undefined') module.exports = { ENTRY, STROKE_R, emptyLevel, encodeCells, decodeCells, parseLevel };

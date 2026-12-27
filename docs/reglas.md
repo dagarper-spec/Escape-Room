@@ -41,6 +41,6 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 
 ## Siguiente
 1. Hecho: roca en bloques y tubo de metal. El melón vuelca al asomar por el borde de una pieza dibujada.
-2. Modo historia: habitaciones seguidas hacia la derecha, cámara que sigue al melón, fondo en capas, cronómetro, pinchos y reintentar. Se hablará si una sola fábrica para los dos modos.
+2. Modo historia **(en pruebas)**: habitaciones de una pantalla, sin paredes; el melón pasa a la siguiente a la misma altura y velocidad; franja de entrada libre; materiales propios de cada habitación; pinchos y reintentar; cronómetro y récord. Una sola fábrica con selector.
 3. Objetos de uno en uno: botón con puerta, colchoneta, cinta, ventilador, balancín, catapulta.
 

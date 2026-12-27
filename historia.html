@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Historia</title>
+<link rel="stylesheet" href="css/styles.css?v=30762741">
+</head>
+<body>
+<main>
+<a class="home" href="index.html">‹ Portada</a>
+<h1><span id="title">Historia</span> <span id="state"></span></h1>
+<p id="clock" role="timer"></p>
+<p id="empty" hidden>Todavía no hay habitaciones. Créalas en la <a href="fabrica.html">fábrica</a>, con "Habitación de historia".</p>
+<div id="play-panel">
+<canvas id="game"></canvas>
+<div class="buttons tools" id="tools"></div>
+<div class="buttons"><button id="retry">Reintentar habitación</button><button id="restart">Empezar de nuevo</button></div>
+</div>
+</main>
+<script src="src/core/config.js?v=1d49f5ec"></script>
+<script src="src/world/room.js?v=55822788"></script>
+<script src="src/world/sand.js?v=e9e9bb04"></script>
+<script src="src/physics/melon.js?v=cd57121e"></script>
+<script src="src/render/render.js?v=1354d3b8"></script>
+<script src="src/world/level.js?v=4f316cf1"></script>
+<script src="src/core/store.js?v=7c88612e"></script>
+<script src="src/game/game.js?v=ad772fc1"></script>
+<script src="src/ui/play.js?v=c2365f72"></script>
+<script src="levels/levels.js"></script>
+<script src="src/ui/story.js?v=45f04876"></script>
+</body>
+</html>

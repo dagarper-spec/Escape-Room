@@ -5,7 +5,7 @@
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const KEY = 'melon-fabrica', GRID = 4;
-  const EDIT_TOOLS = ['stone', 'rock', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -33,8 +33,10 @@
   const remember = () => { undo.push(data()); if (undo.length > 40) undo.shift(); };
   function restore(text) { level = parseLevel(text); level.id ||= newId(); cells = decodeCells(level.cells); refresh(); syncForm(); }
 
+  const isRoom = () => level.mode === 'room';
+  const minX = () => isRoom() ? ENTRY : CONFIG.wall; // en habitaciones, la entrada queda libre
   const snap = p => ({
-    x: Math.max(CONFIG.wall, Math.min(CONFIG.width - CONFIG.wall, Math.round(p.x / GRID) * GRID)),
+    x: Math.max(minX(), Math.min(CONFIG.width - CONFIG.wall, Math.round(p.x / GRID) * GRID)),
     y: Math.max(0, Math.min(CONFIG.floor, Math.round(p.y / GRID) * GRID)),
   });
   const inside = p => ({ x: Math.max(10, Math.min(130, p.x)), y: Math.max(7, Math.min(86, p.y)) });
@@ -42,7 +44,7 @@
   function brush(p, value) {
     const r = tool === 'erase' ? 4 : 3;
     for (let y = Math.max(0, Math.floor(p.y - r)); y <= Math.min(CONFIG.floor - 1, p.y + r); y++) {
-      for (let x = Math.max(CONFIG.wall, Math.floor(p.x - r)); x <= Math.min(CONFIG.width - CONFIG.wall - 1, p.x + r); x++) {
+      for (let x = Math.max(value === 'erase' ? 0 : minX(), Math.floor(p.x - r)); x <= Math.min(CONFIG.width - CONFIG.wall - 1, p.x + r); x++) {
         if (Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > r) continue;
         const i = y * CONFIG.width + x;
         if (value === 'fire') cells[i] = cells[i] === 5 || cells[i] === 6 ? 6 : 7; // sobre madera, la enciende
@@ -51,13 +53,24 @@
     }
   }
 
+  // Al pasar a habitación, se vacía la franja por la que entra el melón.
+  function clearEntry() {
+    const keepX = v => Math.max(ENTRY, v);
+    for (let y = 0; y < CONFIG.height; y++) cells.fill(0, y * CONFIG.width, y * CONFIG.width + ENTRY);
+    for (const key of ['strokes', 'spikes']) {
+      level[key] = (level[key] || []).filter(s => s[0] > ENTRY || s[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, keepX(c), d]);
+    }
+    level.rocks = (level.rocks || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
+  }
   function eraseStrokes(p) {
     level.rocks = (level.rocks || []).filter(([x0, y0, x1, y1]) => p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1);
-    level.strokes = level.strokes.filter(([x0, y0, x1, y1]) => {
+    const far = ([x0, y0, x1, y1]) => {
       const dx = x1 - x0, dy = y1 - y0;
       const t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.y - y0) * dy) / (dx * dx + dy * dy || 1)));
       return Math.hypot(p.x - x0 - dx * t, p.y - y0 - dy * t) > 3;
-    });
+    };
+    level.strokes = level.strokes.filter(far);
+    level.spikes = (level.spikes || []).filter(far);
   }
 
   // La madera en trazo recto se convierte en celdas (para que pueda arder).
@@ -68,7 +81,7 @@
   }
   function brushWood(p) {
     for (let y = Math.floor(p.y - 2); y <= p.y + 2; y++) for (let x = Math.floor(p.x - 2); x <= p.x + 2; x++) {
-      if (x >= CONFIG.wall && x < CONFIG.width - CONFIG.wall && y >= 0 && y < CONFIG.floor &&
+      if (x >= minX() && x < CONFIG.width - CONFIG.wall && y >= 0 && y < CONFIG.floor &&
         Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) <= 2) cells[y * CONFIG.width + x] = 5;
     }
   }
@@ -85,7 +98,7 @@
 
   function edit(kind, p) {
     if (kind === 'down') remember();
-    if (tool === 'stone' || tool === 'wood' || tool === 'rock') {
+    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes') {
       if (kind === 'down') line = { a: snap(p), b: snap(p) };
       if (!line) return;
       line.b = snap(p);
@@ -94,6 +107,7 @@
       line = null;
       if (a.x === b.x && a.y === b.y) { undo.pop(); return; }
       if (tool === 'stone') level.strokes.push([a.x, a.y, b.x, b.y]);
+      else if (tool === 'spikes') (level.spikes ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'rock') (level.rocks ||= []).push(block(a, b));
       else woodLine(a, b);
     } else if (tool === 'melon') level.melon = inside(p);
@@ -124,11 +138,32 @@
     say(on ? 'Probando: pinta con lo que le has dado al jugador.' : '');
   }
 
+  function showMode() {
+    $('m-level').setAttribute('aria-pressed', !isRoom());
+    $('m-room').setAttribute('aria-pressed', isRoom());
+    $('t-exit').hidden = isRoom();
+    $('mode-help').textContent = isRoom()
+      ? 'Habitación: se supera cruzando el borde derecho. La franja de la izquierda es la entrada y queda libre.'
+      : 'Nivel: se supera llegando a la bandera.';
+    if (isRoom() && tool === 'exit') { tool = 'stone'; pressed(); }
+  }
+  function setMode(mode) {
+    if ((level.mode || 'level') === mode) return;
+    remember();
+    level.cells = encodeCells(cells);
+    level.mode = mode === 'room' ? 'room' : undefined;
+    if (isRoom()) clearEntry();
+    refresh(); showMode(); keep();
+  }
+  $('m-level').onclick = () => setMode('level');
+  $('m-room').onclick = () => setMode('room');
+
   EDIT_TOOLS.forEach(t => $('t-' + t).onclick = () => { tool = t; pressed(); });
   const pressed = () => EDIT_TOOLS.forEach(t => $('t-' + t).setAttribute('aria-pressed', t === tool));
 
   function syncForm() {
     $('name').value = level.name;
+    showMode();
     for (const t in TOOL_NAMES) $('n-' + t).value = level.tools[t] || 0;
   }
   $('name').oninput = () => level.name = $('name').value;
@@ -141,8 +176,8 @@
   $('play').onclick = () => setPlaying(!game);
   $('undo').onclick = () => { if (undo.length) { restore(undo.pop()); keep(); } };
   $('new').onclick = () => {
-    remember(); restore(JSON.stringify({ ...emptyLevel(), id: newId() }));
-    store(); say('Nivel nuevo. El anterior sigue en Niveles, en Borradores o en Publicados.');
+    remember(); restore(JSON.stringify({ ...emptyLevel(), id: newId(), mode: level.mode }));
+    store(); say('Nuevo. El anterior sigue en Niveles, en Borradores o en Publicados.');
   };
 
   $('publish').onclick = async () => {
@@ -206,7 +241,15 @@
 
   function draw() {
     const scene = game || preview;
-    drawScene(ctx, scene.room, scene.melon, scene.sprites, scene.cfg, scene.sand);
+    drawScene(ctx, scene.room, scene.melon, scene.sprites, isRoom() ? { ...scene.cfg, wall: 0 } : scene.cfg, scene.sand);
+    if (isRoom()) { // por dónde entra y por dónde sale
+      ctx.fillStyle = 'rgba(94,234,212,.12)';
+      if (!game) ctx.fillRect(0, 0, ENTRY, CONFIG.floor);
+      ctx.fillStyle = 'rgba(250,204,21,.8)';
+      for (let y = 10; y < CONFIG.floor - 6; y += 14) {
+        ctx.beginPath(); ctx.moveTo(CONFIG.width - 4, y); ctx.lineTo(CONFIG.width - 0.5, y + 3); ctx.lineTo(CONFIG.width - 4, y + 6); ctx.fill();
+      }
+    }
     if (!game) {
       ctx.fillStyle = 'rgba(148,163,184,.25)';
       for (let y = GRID * 2; y < CONFIG.floor; y += GRID * 2) {
@@ -223,12 +266,12 @@
     }
     if (game) {
       toolBar($('play-tools'), game.budget, playTool, t => playTool = t);
-      $('state').textContent = game.won ? '¡Conseguido!' : 'Probando';
+      $('state').textContent = game.won ? (isRoom() ? '¡Superada!' : '¡Conseguido!') : game.lost ? '¡Pinchado!' : 'Probando';
     } else $('state').textContent = 'Dibujando';
   }
 
   refresh(); syncForm(); pressed();
   const wanted = new URLSearchParams(location.search).get('id');
   if (wanted) openFromList(wanted);
-  runLoop(() => { if (game && !game.won) game.step(finger, playTool); }, draw);
+  runLoop(() => { if (game) game.step(finger, playTool); }, draw);
 })();
