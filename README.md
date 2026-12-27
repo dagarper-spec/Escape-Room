@@ -18,3 +18,5 @@ Puzle de físicas con arena, agua y fuego. Se construye poco a poco desde cero: 
 
 ## Jugar
 <https://dagarper-spec.github.io/Escape-Room/>: portada, niveles, fábrica y sala del melón.
+
+Antes de subir cambios de código o estilos: `python3 tools/version.py`.
