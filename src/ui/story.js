@@ -2,14 +2,14 @@
 (() => {
   const $ = id => document.getElementById(id);
   const canvas = $('game'), ctx = canvas.getContext('2d');
-  const W = CONFIG.width, PEEK = 24, VIEW = W + PEEK; // se ve un trozo de la habitación vecina
-  canvas.width = VIEW * SCALE; canvas.height = CONFIG.height * SCALE;
+  const W = CONFIG.width; // una pantalla = una habitación: todo lo que se ve se puede pintar
+  canvas.width = W * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const query = new URLSearchParams(location.search);
   const RECORD_KEY = 'melon-record';
-  let rooms = [], first = 0, index = 0, game = null, previous = null, next = null;
+  let rooms = [], first = 0, index = 0, game = null, previous = null;
   let finger = null, tool = 'sand', started = false, finished = false, time = 0, lostFor = 0;
-  let cam = -PEEK; // borde izquierdo de la vista, medido desde la habitación actual
+  let cam = 0; // borde izquierdo de la vista, medido desde la habitación actual
   let sprites;
 
   const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -25,12 +25,9 @@
     return true;
   }
 
-  const still = i => rooms[i] ? createGame(rooms[i], CONFIG) : null;
-
   function enter(i, carried) {
     index = i; finger = null; lostFor = 0;
     game = createGame(rooms[i], CONFIG, carried);
-    next = still(i + 1);
     if (!Object.keys(game.budget).some(t => t === tool && game.budget[t] > 0)) {
       tool = Object.keys(game.budget).find(t => game.budget[t] > 0) || 'sand';
     }
@@ -38,7 +35,7 @@
     $('title').textContent = `${i + 1}/${rooms.length} · ${rooms[i].name}`;
   }
   function restart() {
-    time = 0; started = false; finished = false; previous = null; cam = -PEEK;
+    time = 0; started = false; finished = false; previous = null; cam = 0;
     enter(first);
     $('state').textContent = '';
   }
@@ -62,27 +59,25 @@
         $('state').textContent = best ? '¡Meta! Nuevo récord' : '¡Meta!';
       }
     }
-    // la cámara sigue al melón sin perder de vista la habitación
-    const target = -PEEK + PEEK * Math.max(0, Math.min(1, game.melon.x / W));
-    cam += (target - cam) * (1 - Math.exp(-6 * CONFIG.step));
+    // al cambiar de habitación la cámara se desliza hasta la nueva
+    cam *= Math.exp(-6 * CONFIG.step);
+    if (cam > -0.2) cam = 0;
   }
 
   function draw() {
     if (!game) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    drawStoryBackdrop(ctx, game.cfg, index * W + cam, VIEW);
+    drawStoryBackdrop(ctx, game.cfg, index * W + cam, W);
     const view = { ...game.cfg, wall: 0 };
     const room = (g, offset, state) => {
-      if (offset - cam >= VIEW || offset - cam + W <= 0) return;
+      if (offset - cam >= W || offset - cam + W <= 0) return;
       ctx.save();
       ctx.translate(offset - cam, 0);
-      if (g) drawScene(ctx, g.room, g.melon, sprites, view, g.sand, state);
-      else drawSoil(ctx, view);
+      drawScene(ctx, g.room, g.melon, sprites, view, g.sand, state);
       ctx.restore();
     };
-    room(previous, -W, { still: true });
-    room(next, W, { still: true });
+    if (cam < 0) room(previous, -W, { still: true });
     room(game, 0, {});
     toolBar($('tools'), game.budget, tool, t => tool = t);
     const best = record();
@@ -100,7 +95,7 @@
     restart();
   }
 
-  fingerOn(canvas, (kind, p) => { finger = kind === 'up' ? null : p; started = true; }, VIEW);
+  fingerOn(canvas, (kind, p) => { finger = kind === 'up' ? null : p; started = true; }, W);
   $('retry').onclick = retry;
   $('restart').onclick = restart;
 
