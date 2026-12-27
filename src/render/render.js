@@ -417,6 +417,23 @@ function drawDoors(ctx, doors) {
   }
 }
 
+// Colchoneta: lona elástica sobre patas; se comba al rebotar.
+function drawPads(ctx, pads) {
+  for (const g of pads || []) {
+    const sag = g.squash * 2.2, mx = (g.x0 + g.x1) / 2 - g.nx * sag, my = (g.y0 + g.y1) / 2 - g.ny * sag;
+    const mat = (color, width) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      ctx.beginPath(); ctx.moveTo(g.x0, g.y0); ctx.quadraticCurveTo(mx, my, g.x1, g.y1); ctx.stroke();
+    };
+    ctx.lineCap = 'round';
+    mat('#12243f', 3.6); mat('#2f7de1', 2.6); mat('#8fd0ff', 0.7);
+    for (const [x, y] of [[g.x0, g.y0], [g.x1, g.y1]]) {
+      ctx.fillStyle = '#1c2230'; ctx.fillRect(x - 1.4, y - 1.4, 2.8, 2.8);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
+    }
+  }
+}
+
 // Botón: placa a ras de su apoyo; se hunde y cambia de color al pulsarlo.
 function drawButtons(ctx, buttons) {
   for (const b of buttons || []) {
@@ -468,6 +485,7 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   drawRocks(ctx, room.rocks, cfg);
   drawStrokes(ctx, room.strokes);
   drawSpikes(ctx, room.spikes);
+  drawPads(ctx, room.pads);
   drawDoors(ctx, room.doors);
   drawButtons(ctx, room.buttons);
   if (room.exit) drawExit(ctx, room.exit);

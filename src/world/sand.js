@@ -308,7 +308,7 @@ function createSand(cfg) {
     if (m.count === m.contacts.length) return;
     const k = m.contacts[m.count++];
     k.nx = nx; k.ny = ny; k.depth = depth;
-    k.rx = cx - nx * m.b - m.x; k.ry = cy - ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = sandy; k.edge = !sandy;
+    k.rx = cx - nx * m.b - m.x; k.ry = cy - ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = sandy; k.edge = !sandy; k.pad = null;
   }
 
   // La madera es rígida, como la piedra: cuenta el punto más cercano de cada tabla,

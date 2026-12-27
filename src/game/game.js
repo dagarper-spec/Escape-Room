@@ -25,9 +25,10 @@ function buildLevelRoom(level, cfg) {
   room.strokes = level.strokes.map(s => Object.assign(line(s), { r: typeof STROKE_R !== 'undefined' ? STROKE_R : levelData.STROKE_R }));
   room.rocks = (level.rocks || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1 }));
   room.spikes = (level.spikes || []).map(s => Object.assign(line(s), { r: 1 }));
+  room.pads = (level.pads || []).map(s => Object.assign(line(s), { r: 1.5, pad: true, squash: 0 }));
   room.buttons = (level.buttons || []).map(([x, y]) => ({ x, y, down: false, plate: line([x - 4, y, x + 4, y]) }));
   room.doors = (level.doors || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, open: 0 }));
-  room.segments.push(...room.strokes, ...room.rocks, ...room.doors);
+  room.segments.push(...room.strokes, ...room.pads, ...room.rocks, ...room.doors);
   room.exit = isRoom ? null : level.exit;
   return room;
 }
@@ -77,7 +78,7 @@ function createGame(level, base, carried) {
   // en los niveles las rampas se dibujan; en las habitaciones la arena y el agua no salen
   const cfg = { ...base, rampDeg: 0, wall: isRoom ? 1 : base.wall };
   const room = buildLevelRoom(level, cfg), sand = createSand(cfg);
-  sand.reset({ ...room, strokes: room.strokes.concat(room.spikes) });
+  sand.reset({ ...room, strokes: room.strokes.concat(room.spikes, room.pads) });
   const cells = decodeCells(level.cells);
   if (isRoom) for (let y = 0; y < cfg.height; y++) cells.fill(0, y * cfg.width, y * cfg.width + 16);
   sand.load(cells);
@@ -108,6 +109,7 @@ function createGame(level, base, carried) {
         budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool]);
       }
       if (room.buttons.length) stepDoors(room, sand, melon, cfg.step);
+      for (const p of room.pads) p.squash = Math.max(0, p.squash - 5 * cfg.step);
       sand.step(melon, halfLength(melon), hit);
       stepMelon(melon, room.segments, cfg, sand);
       sand.displace(melon, halfLength(melon));

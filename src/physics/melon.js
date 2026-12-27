@@ -39,7 +39,7 @@ function findContacts(m, segments) {
       if (depth < -0.05 || depth > m.b * 1.5 || along < 0 || along > g.len) continue;
       const k = m.contacts[m.count++];
       k.rx = cx - g.nx * m.b - m.x; k.ry = cy - g.ny * m.b - m.y;
-      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0; k.sand = false; k.edge = false;
+      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0; k.sand = false; k.edge = false; k.pad = null;
     }
   }
 }
@@ -55,7 +55,7 @@ function strokeContacts(m, g, ax, ay) {
     if (depth < -0.05 || d < 0.01) continue;
     const k = m.contacts[m.count++];
     k.nx = dx / d; k.ny = dy / d; k.depth = Math.min(depth, m.b * 1.5);
-    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
+    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.pad = g.pad ? g : null; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
   }
 }
 
@@ -75,7 +75,7 @@ function boxContacts(m, g, ax, ay) {
     if (depth < -0.05) continue;
     const k = m.contacts[m.count++];
     k.nx = dx / len; k.ny = dy / len; k.depth = Math.min(depth, m.b * 1.5);
-    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
+    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.pad = null; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
   }
 }
 
@@ -326,7 +326,8 @@ function stepMelon(m, segments, cfg, sand) {
 
   for (let i = 0; i < m.count; i++) {
     const k = m.contacts[i], vn = speedAt(m, k, k.nx, k.ny);
-    k.bounce = vn < -20 ? -vn * cfg.restitution : 0; // solo rebota en golpes reales
+    k.bounce = vn < -(k.pad ? cfg.padStop : 20) ? -vn * (k.pad ? cfg.padBounce : cfg.restitution) : 0; // solo en golpes reales
+    if (k.pad && k.bounce) k.pad.squash = 1;
   }
   for (let it = 0; it < 12; it++) {
     for (let i = 0; i < m.count; i++) {
