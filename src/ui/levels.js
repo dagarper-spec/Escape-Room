@@ -30,6 +30,7 @@
   const say = text => $('msg').textContent = text;
   // Dos niveles son el mismo si coincide todo menos el identificador.
   const same = (a, b) => ['name', 'cells'].every(k => a[k] === b[k]) &&
+    JSON.stringify(a.rocks || []) === JSON.stringify(b.rocks || []) &&
     ['melon', 'exit', 'strokes', 'tools'].every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
   function button(text, action, className) {

@@ -13,7 +13,8 @@ function buildLevelRoom(level, cfg) {
   const room = buildRoom(cfg);
   room.strokes = level.strokes.map(([x0, y0, x1, y1]) =>
     Object.assign(segment(x0, y0, x1 === x0 && y1 === y0 ? x1 + 0.1 : x1, y1), { r: typeof STROKE_R !== 'undefined' ? STROKE_R : levelData.STROKE_R }));
-  room.segments.push(...room.strokes);
+  room.rocks = (level.rocks || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1 }));
+  room.segments.push(...room.strokes, ...room.rocks);
   room.exit = level.exit;
   return room;
 }

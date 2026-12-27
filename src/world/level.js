@@ -6,7 +6,8 @@ function emptyLevel() {
   return {
     v: 1, name: 'Mi nivel',
     melon: { x: 20, y: 20 }, exit: { x: 120, y: 82 },
-    strokes: [],                 // piedra: [x0, y0, x1, y1]
+    strokes: [],                 // tubos de metal: [x0, y0, x1, y1]
+    rocks: [],                   // bloques de roca: [x0, y0, x1, y1] (esquinas)
     cells: '',                   // materiales comprimidos
     tools: { sand: 300, water: 0, wood: 0, fire: 0, steam: 0 }, // lo que puede gastar el jugador
   };
@@ -36,7 +37,7 @@ function parseLevel(text) {
   const level = JSON.parse(text);
   const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y);
   if (level.v !== 1 || !point(level.melon) || !point(level.exit) || !Array.isArray(level.strokes) ||
-      typeof level.cells !== 'string' || !level.tools) throw new Error('No es un nivel');
+      typeof level.cells !== 'string' || !level.tools || !Array.isArray(level.rocks || [])) throw new Error('No es un nivel');
   return level;
 }
 if (typeof module !== 'undefined') module.exports = { STROKE_R, emptyLevel, encodeCells, decodeCells, parseLevel };

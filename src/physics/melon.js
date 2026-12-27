@@ -30,6 +30,7 @@ function findContacts(m, segments) {
   const off = halfLength(m) - m.b, ax = Math.cos(m.angle) * off, ay = Math.sin(m.angle) * off;
   for (const g of segments) {
     if (g.r) { strokeContacts(m, g, ax, ay); continue; }
+    if (g.box) { boxContacts(m, g, ax, ay); continue; }
     for (let end = -1; end <= 1; end += 2) {
       if (m.count === m.contacts.length) return;
       const cx = m.x + ax * end, cy = m.y + ay * end;
@@ -38,7 +39,7 @@ function findContacts(m, segments) {
       if (depth < -0.05 || depth > m.b * 1.5 || along < 0 || along > g.len) continue;
       const k = m.contacts[m.count++];
       k.rx = cx - g.nx * m.b - m.x; k.ry = cy - g.ny * m.b - m.y;
-      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0; k.sand = false;
+      k.nx = g.nx; k.ny = g.ny; k.depth = depth; k.jn = 0; k.jt = 0; k.sand = false; k.edge = false;
     }
   }
 }
@@ -54,7 +55,27 @@ function strokeContacts(m, g, ax, ay) {
     if (depth < -0.05 || d < 0.01) continue;
     const k = m.contacts[m.count++];
     k.nx = dx / d; k.ny = dy / d; k.depth = Math.min(depth, m.b * 1.5);
-    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = false;
+    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
+  }
+}
+
+// Bloque de roca: macizo por todas sus caras y esquinas.
+function boxContacts(m, g, ax, ay) {
+  for (let end = -1; end <= 1; end++) {
+    if (m.count === m.contacts.length) return;
+    const cx = m.x + ax * end, cy = m.y + ay * end;
+    let dx = cx - Math.max(g.x0, Math.min(g.x1, cx)), dy = cy - Math.max(g.y0, Math.min(g.y1, cy));
+    let d = Math.hypot(dx, dy);
+    if (d < 0.01) { // el centro se ha metido dentro: sale por la cara más cercana
+      const faces = [[cx - g.x0, -1, 0], [g.x1 - cx, 1, 0], [cy - g.y0, 0, -1], [g.y1 - cy, 0, 1]];
+      const [inside, nx, ny] = faces.reduce((a, b) => b[0] < a[0] ? b : a);
+      dx = nx; dy = ny; d = -inside;
+    }
+    const len = Math.hypot(dx, dy), depth = m.b - d;
+    if (depth < -0.05) continue;
+    const k = m.contacts[m.count++];
+    k.nx = dx / len; k.ny = dy / len; k.depth = Math.min(depth, m.b * 1.5);
+    k.rx = cx - k.nx * m.b - m.x; k.ry = cy - k.ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = false; k.edge = true;
   }
 }
 
@@ -161,9 +182,15 @@ function animate(m, cfg) {
 
 // Casi de frente apenas hay apoyo que lo alinee: sigue la pendiente.
 function alignToGround(m) {
-  let nx = 0, ny = 0;
-  for (let i = 0; i < m.count; i++) if (m.contacts[i].ny < -0.5) { nx += m.contacts[i].nx; ny += m.contacts[i].ny; }
+  let nx = 0, ny = 0, left = Infinity, right = -Infinity, edges = true;
+  for (let i = 0; i < m.count; i++) {
+    const k = m.contacts[i];
+    if (k.ny >= -0.5) continue;
+    nx += k.nx; ny += k.ny; edges = edges && k.edge;
+    left = Math.min(left, k.rx); right = Math.max(right, k.rx);
+  }
   if (!nx && !ny) return;
+  if (edges && (left > 1 || right < -1)) return; // asoma por un borde: que vuelque con su peso
   const diff = 2 * (Math.atan2(nx, -ny) - m.angle);
   m.w = Math.atan2(Math.sin(diff), Math.cos(diff)) / 2 * 10;
 }

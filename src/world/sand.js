@@ -27,7 +27,8 @@ function createSand(cfg) {
         const t = Math.max(0, Math.min(g.len, (cx - g.x0) * g.tx + (cy - g.y0) * g.ty));
         return Math.hypot(cx - g.x0 - g.tx * t, cy - g.y0 - g.ty * t) <= g.r;
       });
-      solid[y * W + x] = cy > cfg.floor || cx < cfg.wall || cx > W - cfg.wall || ramp || stroke ? 1 : 0;
+      const rock = (room.rocks || []).some(g => cx > g.x0 && cx < g.x1 && cy > g.y0 && cy < g.y1);
+      solid[y * W + x] = rock || cy > cfg.floor || cx < cfg.wall || cx > W - cfg.wall || ramp || stroke ? 1 : 0;
     }
   }
 
@@ -301,7 +302,7 @@ function createSand(cfg) {
     if (m.count === m.contacts.length) return;
     const k = m.contacts[m.count++];
     k.nx = nx; k.ny = ny; k.depth = depth;
-    k.rx = cx - nx * m.b - m.x; k.ry = cy - ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = sandy;
+    k.rx = cx - nx * m.b - m.x; k.ry = cy - ny * m.b - m.y; k.jn = 0; k.jt = 0; k.sand = sandy; k.edge = !sandy;
   }
 
   // La madera es rígida, como la piedra: cuenta el punto más cercano de cada tabla,

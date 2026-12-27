@@ -5,7 +5,7 @@
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const KEY = 'melon-fabrica', GRID = 4;
-  const EDIT_TOOLS = ['stone', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
+  const EDIT_TOOLS = ['stone', 'rock', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -52,6 +52,7 @@
   }
 
   function eraseStrokes(p) {
+    level.rocks = (level.rocks || []).filter(([x0, y0, x1, y1]) => p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1);
     level.strokes = level.strokes.filter(([x0, y0, x1, y1]) => {
       const dx = x1 - x0, dy = y1 - y0;
       const t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.y - y0) * dy) / (dx * dx + dy * dy || 1)));
@@ -72,9 +73,19 @@
     }
   }
 
+  // Bloque de roca: de una esquina a la otra; como mínimo una casilla de grueso.
+  function block(a, b) {
+    const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+    let x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y);
+    if (x1 === x0) x1 += GRID;
+    if (y1 === y0) y1 += GRID;
+    for (let y = y0; y < y1; y++) cells.fill(0, y * CONFIG.width + x0, y * CONFIG.width + x1);
+    return [x0, y0, Math.min(x1, CONFIG.width - CONFIG.wall), Math.min(y1, CONFIG.floor)];
+  }
+
   function edit(kind, p) {
     if (kind === 'down') remember();
-    if (tool === 'stone' || tool === 'wood') {
+    if (tool === 'stone' || tool === 'wood' || tool === 'rock') {
       if (kind === 'down') line = { a: snap(p), b: snap(p) };
       if (!line) return;
       line.b = snap(p);
@@ -82,7 +93,9 @@
       const { a, b } = line;
       line = null;
       if (a.x === b.x && a.y === b.y) { undo.pop(); return; }
-      if (tool === 'stone') level.strokes.push([a.x, a.y, b.x, b.y]); else woodLine(a, b);
+      if (tool === 'stone') level.strokes.push([a.x, a.y, b.x, b.y]);
+      else if (tool === 'rock') (level.rocks ||= []).push(block(a, b));
+      else woodLine(a, b);
     } else if (tool === 'melon') level.melon = inside(p);
     else if (tool === 'exit') level.exit = inside(p);
     else if (tool === 'erase') { eraseStrokes(p); brush(p, 'erase'); }
@@ -200,7 +213,11 @@
         for (let x = GRID * 2; x < CONFIG.width - CONFIG.wall; x += GRID * 2) ctx.fillRect(x - 0.25, y - 0.25, 0.5, 0.5);
       }
     }
-    if (line) {
+    if (line && tool === 'rock') {
+      ctx.fillStyle = 'rgba(153,150,170,.6)';
+      ctx.fillRect(Math.min(line.a.x, line.b.x), Math.min(line.a.y, line.b.y),
+        Math.abs(line.b.x - line.a.x) || GRID, Math.abs(line.b.y - line.a.y) || GRID);
+    } else if (line) {
       ctx.strokeStyle = tool === 'wood' ? '#a16207' : '#94a3b8'; ctx.lineWidth = tool === 'wood' ? 4 : 3;
       ctx.beginPath(); ctx.moveTo(line.a.x, line.a.y); ctx.lineTo(line.b.x, line.b.y); ctx.stroke();
     }

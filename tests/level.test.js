@@ -54,4 +54,26 @@ const run = (game, seconds, finger, tool) => {
   console.log(`arena: gastada ${150 - g.budget.sand}, granos ${grains}, sobre el suelo dibujado ${on}`);
   assert(g.budget.sand === 0 && grains === 150 && on === 150);
 }
+{ // bloque de roca: sostiene melón y arena, y el agua no entra
+  const cells = new Uint8Array(14000);
+  for (let y = 40; y < 50; y++) for (let x = 40; x < 100; x++) cells[y * 140 + x] = 4; // agua donde habrá roca
+  const level = { ...emptyLevel(), melon: { x: 60, y: 30 }, rocks: [[32, 56, 108, 92]], cells: encodeCells(cells) };
+  level.tools.sand = 200;
+  const g = createGame(level, CFG);
+  run(g, 5);
+  run(g, 3, { x: 95, y: 30 }, 'sand');
+  run(g, 4);
+  let inside = 0;
+  g.sand.cells.forEach((c, i) => { if (c && i % 140 >= 32 && i % 140 < 108 && i >= 56 * 140) inside++; });
+  console.log(`roca: melón (${g.melon.x.toFixed(1)}, ${g.melon.y.toFixed(1)}) ${g.melon.asleep ? 'quieto' : 'moviéndose'}, dentro ${inside}`);
+  assert(inside === 0 && g.melon.y + g.melon.b < 57 && g.melon.asleep);
+}
+{ // medio fuera del borde de la roca: cae y no se queda dentro de ella
+  for (const x of [52, 55, 58, 60, 62]) {
+    const g = createGame({ ...emptyLevel(), melon: { x, y: 40 }, rocks: [[4, 56, 56, 92]] }, CFG);
+    run(g, 8);
+    const m = g.melon;
+    assert(m.x <= 56 ? m.y < 56 : m.x > 56 + m.b - 1, `borde ${x}: ${m.x.toFixed(1)},${m.y.toFixed(1)}`);
+  }
+}
 console.log('OK');

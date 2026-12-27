@@ -268,24 +268,62 @@ function drawParticles(ctx, melon, t) {
   }
 }
 
-// Piedra: borde oscuro, luz arriba y motas.
+// Tubo de metal: cuerpo redondeado con brillo y bridas cada tramo.
 function drawStrokes(ctx, strokes) {
   if (!strokes) return;
   ctx.lineCap = 'round';
-  const line = (g, color, width, lift) => {
+  const line = (g, color, width, side) => { // side: desplazamiento hacia la cara iluminada
+    const up = g.tx >= 0 ? 1 : -1, ox = g.ty * up * side, oy = -g.tx * up * side;
     ctx.strokeStyle = color; ctx.lineWidth = width;
-    ctx.beginPath(); ctx.moveTo(g.x0, g.y0 - lift); ctx.lineTo(g.x1, g.y1 - lift); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(g.x0 + ox, g.y0 + oy); ctx.lineTo(g.x1 + ox, g.y1 + oy); ctx.stroke();
   };
-  for (const g of strokes) line(g, '#2b2633', g.r * 2 + 0.7, 0);
+  for (const g of strokes) line(g, '#1c2230', g.r * 2 + 0.7, 0);
   for (const g of strokes) {
-    line(g, '#6f6878', g.r * 2 - 0.3, 0);
-    line(g, '#aaa1ad', 0.8, g.r * 0.55);
-    for (let d = 2; d < g.len; d += 2.3) {
-      const n = noise(d + g.x0 * 3 + g.y0), x = g.x0 + g.tx * d, y = g.y0 + g.ty * d;
-      ctx.fillStyle = n > 0.5 ? '#877f8e' : '#534d5e';
-      ctx.fillRect(x - 0.4, y - 0.4 + (n - 0.5) * 1.6, 0.9, 0.9);
+    line(g, '#64748b', g.r * 2 - 0.2, 0);
+    line(g, '#94a3b8', g.r, 0.45);
+    line(g, '#e2e8f0', 0.45, 0.8);
+    ctx.lineCap = 'butt';
+    for (let d = 5; d < g.len - 2; d += 10) {
+      const x = g.x0 + g.tx * d, y = g.y0 + g.ty * d;
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = g.r * 2 + 0.5;
+      ctx.beginPath(); ctx.moveTo(x - g.tx * 0.6, y - g.ty * 0.6); ctx.lineTo(x + g.tx * 0.6, y + g.ty * 0.6); ctx.stroke();
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
+    }
+    ctx.lineCap = 'round';
+  }
+}
+
+// Roca: se dibuja una vez en una capa aparte y solo se rehace si cambian los bloques.
+let rockLayer, rockKey = '';
+function drawRocks(ctx, rocks, cfg) {
+  if (!rocks || !rocks.length) return;
+  const { width: W, height: H } = cfg, key = JSON.stringify(rocks);
+  if (key !== rockKey) {
+    rockKey = key;
+    rockLayer = document.createElement('canvas');
+    rockLayer.width = W * 2; rockLayer.height = H * 2;
+    const g = rockLayer.getContext('2d');
+    g.scale(2, 2);
+    const inRock = (x, y) => rocks.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1);
+    const tones = ['#58586a', '#646478', '#6e6c80', '#5e5a6c'];
+    for (let y = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++) {
+      const cx = x / 2 + 0.25, cy = y / 2 + 0.25;
+      if (!inRock(cx, cy)) continue;
+      // sillares irregulares en hiladas, con juntas oscuras
+      const row = Math.floor(cy / 5), shifted = cx + (row % 2) * 4 + noise(row) * 3;
+      const stone = Math.floor(shifted / 9), n = noise(x * 17 + y * 113);
+      let color = tones[noise(stone * 7 + row * 31) * 4 | 0];
+      if (cy % 5 < 0.6 || shifted % 9 < 0.6) color = '#3d3b4c';
+      else if (n > 0.93) color = '#85839a';
+      else if (n < 0.07) color = '#4a485a';
+      // canto iluminado arriba y sombra abajo
+      if (!inRock(cx, cy - 1.2)) color = n > 0.5 ? '#aaa7ba' : '#9996aa';
+      else if (!inRock(cx, cy + 1) || !inRock(cx - 0.8, cy) || !inRock(cx + 0.8, cy)) color = '#312f3e';
+      g.fillStyle = color;
+      g.fillRect(x / 2, y / 2, 0.5, 0.5);
     }
   }
+  ctx.drawImage(rockLayer, 0, 0, W, H);
 }
 
 // La salida: una meta con bandera de cuadros y un aro que late.
@@ -321,6 +359,7 @@ function drawScene(ctx, room, melon, sprites, cfg, sand) {
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   ctx.imageSmoothingEnabled = false;
   drawScenery(ctx, room, cfg);
+  drawRocks(ctx, room.rocks, cfg);
   drawStrokes(ctx, room.strokes);
   if (room.exit) drawExit(ctx, room.exit);
   const t = performance.now() / 1000;

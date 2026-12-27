@@ -40,7 +40,7 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 - Los publicados viven en `levels/levels.js`, un nivel por línea.
 
 ## Siguiente
-1. Roca en bloques y la piedra actual pasa a ser tubo de metal.
+1. Hecho: roca en bloques y tubo de metal. El melón vuelca al asomar por el borde de una pieza dibujada.
 2. Modo historia: habitaciones seguidas hacia la derecha, cámara que sigue al melón, fondo en capas, cronómetro, pinchos y reintentar. Se hablará si una sola fábrica para los dos modos.
 3. Objetos de uno en uno: botón con puerta, colchoneta, cinta, ventilador, balancín, catapulta.
 
