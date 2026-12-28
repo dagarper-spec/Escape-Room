@@ -6,23 +6,44 @@
   canvas.width = W * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const query = new URLSearchParams(location.search);
-  const RECORD_KEY = 'melon-record';
+  const SAVE_KEY = 'melon-dias', PER_DAY = 8; // días abiertos y récord de cada uno
   let rooms = [], first = 0, index = 0, game = null, previous = null;
   let finger = null, tool = 'sand', started = false, finished = false, time = 0, lostFor = 0;
+  let note = '', noteTime = 0, whole = true; // aviso de día completado; ¿se juega el día entero?
   let cam = 0; // borde izquierdo de la vista, medido desde la habitación actual
   let sprites;
 
   const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-  // el récord solo vale para la historia entera y con las mismas habitaciones
-  const storyId = () => rooms.map(r => r.id).join();
-  function record() {
-    try { const r = JSON.parse(localStorage.getItem(RECORD_KEY)); return r && r.story === storyId() ? r.time : null; }
-    catch (e) { return null; }
+  const dayOf = i => Math.floor(i / PER_DAY);
+  const days = () => Math.ceil(rooms.length / PER_DAY);
+  // el récord de un día solo vale mientras tenga las mismas habitaciones
+  const dayId = d => rooms.slice(d * PER_DAY, (d + 1) * PER_DAY).map(r => r.id).join();
+  function saved() {
+    try { return { open: 0, records: {}, ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; }
+    catch (e) { return { open: 0, records: {} }; }
   }
-  function saveRecord() {
-    if (first !== 0 || query.has('borrador') || (record() !== null && record() <= time)) return false;
-    try { localStorage.setItem(RECORD_KEY, JSON.stringify({ story: storyId(), time })); } catch (e) { return false; }
-    return true;
+  const record = d => { const r = saved().records[d]; return r && r.day === dayId(d) ? r.time : null; };
+  // Al acabar un día: guarda el récord (si se jugó entero) y abre el siguiente.
+  function finishDay(d) {
+    const data = saved(), previousBest = record(d), best = whole && (previousBest === null || time < previousBest);
+    if (query.has('borrador')) return false;
+    if (best) data.records[d] = { day: dayId(d), time };
+    // un día a medias no abre el siguiente: aún no existe
+    if (d + 1 < days()) data.open = Math.max(data.open, d + 1);
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { return false; }
+    return best;
+  }
+  function showDays() {
+    const unlocked = saved().open;
+    $('days').hidden = days() < 2 || query.has('borrador');
+    $('days').replaceChildren(...Array.from({ length: days() }, (_, d) => {
+      const b = document.createElement('button');
+      b.textContent = d > unlocked ? `🔒 Día ${d + 1}` : `Día ${d + 1}`;
+      b.disabled = d > unlocked;
+      b.setAttribute('aria-pressed', d === dayOf(index));
+      b.onclick = () => { first = d * PER_DAY; restart(); };
+      return b;
+    }));
   }
 
   function enter(i, carried) {
@@ -32,11 +53,14 @@
       tool = Object.keys(game.budget).find(t => game.budget[t] > 0) || 'sand';
     }
     $('tools').dataset.tools = '';
-    $('title').textContent = `${i + 1}/${rooms.length} · ${rooms[i].name}`;
+    const inDay = i % PER_DAY, count = Math.min(PER_DAY, rooms.length - i + inDay);
+    $('title').textContent = `Día ${dayOf(i) + 1} · ${MOMENTS[Math.floor(inDay / 2)]} · ${inDay + 1}/${count}`;
   }
   function restart() {
-    time = 0; started = false; finished = false; previous = null; cam = 0;
+    time = 0; started = false; finished = false; previous = null; cam = 0; note = ''; noteTime = 0;
+    whole = first % PER_DAY === 0;
     enter(first);
+    showDays();
     $('state').textContent = '';
   }
   // Reintentar: como se entró, con los materiales repuestos. El reloj sigue.
@@ -45,18 +69,25 @@
   function update() {
     if (!game || !started || finished) return;
     time += CONFIG.step;
+    noteTime = Math.max(0, noteTime - CONFIG.step);
     game.step(finger && { x: finger.x + cam, y: finger.y }, tool);
     lostFor = game.lost ? lostFor + CONFIG.step : 0;
     if (lostFor > 0.9) retry();
     if (game.won) {
+      const day = dayOf(index), dayDone = index + 1 === rooms.length || dayOf(index + 1) !== day;
+      const best = dayDone && finishDay(day);
       if (index + 1 < rooms.length) {
         const { contacts, ...carried } = game.melon;
         previous = game; cam -= W;
+        if (dayDone) { // nuevo día: el reloj vuelve a cero
+          note = `¡Día ${day + 1} completado en ${clock(time)}!${best ? ' Récord' : ''}`;
+          noteTime = 4; time = 0; whole = true;
+        }
         enter(index + 1, carried);
+        if (dayDone) showDays();
       } else {
         finished = true;
-        const best = saveRecord();
-        $('state').textContent = best ? '¡Meta! Nuevo récord' : '¡Meta!';
+        $('state').textContent = best ? `¡Día ${day + 1} completado! Nuevo récord` : `¡Día ${day + 1} completado!`;
       }
     }
     // al cambiar de habitación la cámara se desliza hasta la nueva
@@ -68,7 +99,12 @@
     if (!game) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    drawStoryBackdrop(ctx, game.cfg, index * W + cam, W);
+    const hour = index % PER_DAY;
+    // mientras la cámara se desliza, el cielo pasa poco a poco de una hora a la siguiente
+    if (cam < 0 && previous) {
+      drawStoryBackdrop(ctx, game.cfg, index * W + cam, W, (index - 1) % PER_DAY);
+      drawStoryBackdrop(ctx, game.cfg, index * W + cam, W, hour, 1 + cam / W);
+    } else drawStoryBackdrop(ctx, game.cfg, index * W + cam, W, hour);
     const view = { ...game.cfg, wall: 0 };
     const room = (g, offset, state) => {
       if (offset - cam >= W || offset - cam + W <= 0) return;
@@ -80,9 +116,9 @@
     if (cam < 0) room(previous, -W, { still: true });
     room(game, 0, {});
     toolBar($('tools'), game.budget, tool, t => tool = t);
-    const best = record();
+    const best = record(dayOf(index));
     $('clock').textContent = `⏱ ${clock(time)}` + (best === null ? '' : ` · récord ${clock(best)}`);
-    if (!finished) $('state').textContent = game.lost ? '¡Pinchado!' : started ? '' : 'Toca para empezar';
+    if (!finished) $('state').textContent = game.lost ? '¡Pinchado!' : !started ? 'Toca para empezar' : noteTime ? note : '';
   }
 
   function start(list) {
@@ -90,7 +126,9 @@
     $('empty').hidden = rooms.length > 0;
     $('play-panel').hidden = !rooms.length;
     if (!rooms.length) return;
-    first = Math.max(0, rooms.findIndex(r => r.id === query.get('desde')));
+    const asked = rooms.findIndex(r => r.id === query.get('desde'));
+    // sin pedir ninguna, se empieza por el último día abierto
+    first = asked >= 0 ? asked : Math.min(saved().open, days() - 1) * PER_DAY;
     sprites = makeSprites(CONFIG.melonSize, CONFIG.melonSize / CONFIG.ratio);
     restart();
   }

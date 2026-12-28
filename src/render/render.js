@@ -99,26 +99,60 @@ function paintOrchard(g, cfg) {
   paintField(g, cfg);
 }
 
-function paintSky(g, wide) {
+// Los colores de un día: cuatro momentos de dos habitaciones cada uno.
+// sky: 8 franjas · sun: [x, y, radio] · land: [monte lejano, tronco, copa, fruta, monte cercano, valla, tierra, hierba, brillo]
+const mood = (sky, sun, land, extra) => ({ sky: sky.split(' '), sun, land: land.split(' '), disc: '#f2a65a', halo: '255,175,90',
+  cloud: 'rgba(255,160,120,.16)', stars: false, ...extra });
+const DAY = [
+  // amanecer
+  mood('#1d1b3a #2a2148 #3d2752 #572e58 #733858 #8f4553 #a8574f #bd6d4d', [26, 66, 7.5], '#5b3550 #2e1f30 #33263a #8a4a45 #3b2a3b #4d3238 #2f2630 #33402f #3f4c33'),
+  mood('#2f3566 #454078 #63497e #86557c #a86672 #c67c66 #de9860 #efb567', [34, 52, 7.5], '#77496a #3a2838 #44354a #a65d4a #52394d #6b4a42 #3f323a #42553a #55693f',
+    { disc: '#ffc468' }),
+  // día
+  mood('#3f7fc4 #4f91d0 #62a3da #78b5e2 #91c5e8 #abd4ec #c6e2ee #deeee8', [48, 30, 7], '#6f9fae #5a3d2b #3f7a45 #e2623f #5c8c52 #9a7148 #6d5a38 #4c8a3c #6fae48',
+    { disc: '#fff1a8', halo: '255,250,200', cloud: 'rgba(255,255,255,.75)' }),
+  mood('#2f73c2 #3f86cf #5299d9 #68ace1 #82bee8 #9fceec #bddded #d8ebe6', [72, 16, 7], '#689aab #54392a #38723f #d9533a #53854b #916a43 #665433 #458235 #67a642',
+    { disc: '#fff6c4', halo: '255,252,215', cloud: 'rgba(255,255,255,.75)' }),
+  // atardecer
+  mood('#32366e #574078 #82467a #ab4e6f #cc5c5c #e3744a #f0923f #f6b04a', [96, 40, 8], '#8a4560 #3d2430 #4f3040 #c4553a #5d3442 #70443a #43302f #4d4a30 #66603a',
+    { disc: '#ffb347', halo: '255,140,70' }),
+  mood('#1f1a3e #38204e #5a2458 #7e2a54 #a2344a #bf463f #d25f38 #dd7c3a', [110, 60, 9], '#5e2c48 #2c1a28 #38223a #963c38 #3f2238 #52303a #32232c #373828 #484630',
+    { disc: '#f4713f', halo: '255,105,60', cloud: 'rgba(255,120,110,.2)' }),
+  // noche
+  mood('#0c1030 #11163c #161d48 #1b2554 #212d5f #28366a #304074 #39497c', [96, 34, 6], '#242b52 #14162a #1a2038 #3c3652 #1b2038 #2c2c46 #1c1c2e #1f3032 #2b3f3b',
+    { disc: '#e8ecf8', halo: '190,205,255', cloud: 'rgba(160,180,255,.10)', stars: true }),
+  mood('#05071a #080b24 #0b102e #0f1538 #131b42 #17214c #1c2855 #222f5c', [54, 18, 6], '#181d3c #0d0f20 #12172c #2c2a42 #13172c #222238 #151524 #172628 #213331',
+    { disc: '#f4f6ff', halo: '190,205,255', cloud: 'rgba(160,180,255,.08)', stars: true })
+];
+const MOMENTS = ['Amanecer', 'Día', 'Atardecer', 'Noche'];
+// el escenario de siempre (niveles sueltos y fábrica): amanecer con el sol a la derecha
+const DAWN = { ...DAY[0], sun: [108, 58, 7.5] };
+
+function paintSky(g, wide, pal = DAWN) {
   const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
   // cielo en franjas
-  ['#1d1b3a', '#2a2148', '#3d2752', '#572e58', '#733858', '#8f4553', '#a8574f', '#bd6d4d']
-    .forEach((color, i) => box(color, 0, i * 9.5, wide, 10));
-  // sol poniéndose y nubes
-  for (const [r, color] of [[15, 'rgba(255,170,90,.14)'], [11, 'rgba(255,180,90,.22)'], [7.5, '#f2a65a']]) {
+  pal.sky.forEach((color, i) => box(color, 0, i * 9.5, wide, 10));
+  if (pal.stars) {
+    for (let i = 0; i < 70; i++) box(`rgba(230,235,255,${0.3 + noise(i * 3) * 0.6})`, noise(i * 7) * wide, noise(i * 13 + 1) * 58, 0.5, 0.5);
+  }
+  // sol (o luna) y nubes
+  const [sx, sy, sr] = pal.sun;
+  for (const [r, color] of [[sr * 2, `rgba(${pal.halo},.14)`], [sr * 1.47, `rgba(${pal.halo},.22)`], [sr, pal.disc]]) {
     for (let y = -r; y <= r; y += 0.5) {
       const half = Math.round(Math.sqrt(r * r - y * y) * 2) / 2;
-      box(color, 108 - half, 58 + y, half * 2, 0.5);
+      box(color, sx - half, sy + y, half * 2, 0.5);
     }
   }
+  if (pal.stars) for (const [x, y] of [[-2, -1], [1.5, 2], [2, -2.5]]) box('rgba(120,130,170,.45)', sx + x, sy + y, 1.5, 1.5); // cráteres
   for (const [x, y, len] of [[18, 22, 26], [62, 34, 18], [96, 14, 22], [40, 50, 14]]) {
-    box('rgba(255,160,120,.16)', x, y, len, 1.5);
-    box('rgba(255,160,120,.16)', x + 4, y - 1.5, len * 0.55, 1.5);
+    box(pal.cloud, x, y, len, 1.5);
+    box(pal.cloud, x + 4, y - 1.5, len * 0.55, 1.5);
   }
 }
 
-function paintHills(g, cfg) {
+function paintHills(g, cfg, pal = DAWN) {
   const { width: W, floor: F } = cfg;
+  const [far, trunk, leaf, fruit, near] = pal.land;
   const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
   // colinas
   const hill = (color, base, amp, freq, shift) => {
@@ -127,37 +161,40 @@ function paintHills(g, cfg) {
       box(color, x, y, 1, F - y);
     }
   };
-  hill('#5b3550', 68, 5, 0.055, 1);
+  hill(far, 68, 5, 0.055, 1);
   // árboles frutales
   for (const [x, y, r] of [[16, 70, 8], [34, 74, 6], [78, 72, 7], [126, 70, 9]]) {
-    box('#2e1f30', x - 1, y, 2, 12);
+    box(trunk, x - 1, y, 2, 12);
     for (let dy = -r; dy <= r; dy++) {
       const half = Math.round(Math.sqrt(r * r - dy * dy) * 1.2 + noise(x + dy) * 2);
-      box('#33263a', x - half, y - 4 + dy * 0.8, half * 2, 1);
+      box(leaf, x - half, y - 4 + dy * 0.8, half * 2, 1);
     }
-    for (let i = 0; i < 6; i++) box('#8a4a45', x - r + noise(x + i) * r * 2, y - 8 + noise(y + i) * 8, 1, 1);
+    for (let i = 0; i < 6; i++) box(fruit, x - r + noise(x + i) * r * 2, y - 8 + noise(y + i) * 8, 1, 1);
   }
-  hill('#3b2a3b', 80, 2.5, 0.09, 4);
+  hill(near, 80, 2.5, 0.09, 4);
 }
 
-function paintField(g, cfg) {
+function paintField(g, cfg, pal = DAWN) {
   const { width: W, floor: F } = cfg;
+  const [fence, earth, grass, tip] = pal.land.slice(5);
   const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
   // valla y surcos
-  for (let x = 6; x < W - 4; x += 9) box('#4d3238', x, 77 + noise(x), 1.5, 9);
-  box('#4d3238', 4, 79.5, W - 8, 1); box('#4d3238', 4, 83, W - 8, 1);
-  box('#2f2630', 0, 85, W, F - 85);
+  for (let x = 6; x < W - 4; x += 9) box(fence, x, 77 + noise(x), 1.5, 9);
+  box(fence, 4, 79.5, W - 8, 1); box(fence, 4, 83, W - 8, 1);
+  box(earth, 0, 85, W, F - 85);
   for (let x = 5; x < W - 4; x += 4) {
     const h = 1.5 + noise(x) * 2.5;
-    box('#33402f', x, F - h, 2, h); box('#3f4c33', x + 0.5, F - h - 1, 1, 1);
+    box(grass, x, F - h, 2, h); box(tip, x + 0.5, F - h - 1, 1, 1);
   }
 }
 
 // Fondo de la historia en tres capas que se mueven a distinta velocidad.
-let layers;
-function drawStoryBackdrop(ctx, cfg, scroll, wide) {
+// "hour" es la habitación dentro del día (0-7); las capas se pintan una vez.
+const hours = [];
+function drawStoryBackdrop(ctx, cfg, scroll, wide, hour = 0, alpha = 1) {
   const { width: W, height: H } = cfg;
-  if (!layers) {
+  const pal = DAY[hour];
+  if (!hours[hour]) {
     const layer = (w, paint) => {
       const cv = document.createElement('canvas');
       cv.width = w * 2; cv.height = H * 2;
@@ -165,8 +202,11 @@ function drawStoryBackdrop(ctx, cfg, scroll, wide) {
       g.scale(2, 2); paint(g);
       return cv;
     };
-    layers = [layer(wide, g => paintSky(g, wide)), layer(W, g => paintHills(g, cfg)), layer(W, g => paintField(g, cfg))];
+    hours[hour] = [layer(wide, g => paintSky(g, wide, pal)), layer(W, g => paintHills(g, cfg, pal)), layer(W, g => paintField(g, cfg, pal))];
   }
+  const layers = hours[hour];
+  ctx.save();
+  ctx.globalAlpha = alpha;
   ctx.drawImage(layers[0], 0, 0, wide, H);
   // las capas cercanas se repiten en espejo para que no se note la unión
   [[layers[1], 0.3], [layers[2], 0.65]].forEach(([image, speed]) => {
@@ -179,6 +219,16 @@ function drawStoryBackdrop(ctx, cfg, scroll, wide) {
       ctx.restore();
     }
   });
+  // de noche, luciérnagas
+  if (pal.stars) {
+    const t = performance.now() / 1000;
+    for (let i = 0; i < 9; i++) {
+      const x = (noise(i * 5) * wide + Math.sin(t * 0.4 + i) * 7 + wide) % wide, y = 64 + noise(i * 11) * 22 + Math.sin(t * 0.7 + i * 2) * 3;
+      ctx.globalAlpha = alpha * Math.max(0, Math.sin(t * 1.6 + i * 2.3));
+      ctx.fillStyle = '#e7ff8a'; ctx.fillRect(x, y, 0.8, 0.8);
+    }
+  }
+  ctx.restore();
 }
 
 // El suelo de una habitación, sin paredes, para que una empalme con la otra.
