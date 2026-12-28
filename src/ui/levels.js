@@ -1,46 +1,44 @@
-// Lista de niveles (publicados y borradores), su gestión y la partida.
+// Los días y sus habitaciones: jugar y, con la llave puesta, gestionarlas.
 (() => {
   const $ = id => document.getElementById(id);
-  const canvas = $('game'), ctx = canvas.getContext('2d');
-  canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
-
-  let all = [], officialCount = 0, game = null, current = 0, finger = null, tool = 'sand', started = false;
-
-  function open(n) {
-    current = n; finger = null; started = false;
-    game = createGame(all[n], CONFIG);
-    game.sprites = makeSprites(game.melon.a, game.melon.b);
-    tool = Object.keys(game.budget).find(t => game.budget[t] > 0) || 'sand';
-    $('list').hidden = true; $('play-panel').hidden = false;
-    $('tools').dataset.tools = '';
-    $('title').textContent = n < officialCount ? `${n + 1}. ${all[n].name}` : all[n].name;
-  }
-  function close() {
-    game = null;
-    $('list').hidden = false; $('play-panel').hidden = true;
-    $('title').textContent = 'Niveles'; $('state').textContent = '';
-  }
-
-  fingerOn(canvas, (kind, p) => { finger = kind === 'up' ? null : p; started = true; });
-  $('retry').onclick = () => open(current);
-  $('back').onclick = close;
-  $('next').onclick = () => open(current + 1);
-
-  let published = LEVELS, managing = false, busy = false;
+  const PER_DAY = 8, SAVE_KEY = 'melon-dias';
+  // cielo, montes, suelo y sol de cada momento del día
+  const SKIES = [['#f6b8a2', '#d98c93', '#a96b8d', '#fff4dc'], ['#9fd3d6', '#8dbfb5', '#5f9a98', '#fffbe8'],
+    ['#d9769a', '#a65a85', '#6f4579', '#ffe0a3'], ['#3a3d73', '#3f3d74', '#2a2852', '#eef0ff']];
+  let published = LEVELS, busy = false;
   const say = text => $('msg').textContent = text;
-  // Dos niveles son el mismo si coincide todo menos el identificador.
-  const same = (a, b) => ['name', 'cells'].every(k => a[k] === b[k]) &&
-    ['rocks', 'spikes'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || [])) && a.mode === b.mode &&
-    ['melon', 'exit', 'strokes', 'tools'].every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]));
+  const rooms = () => published.filter(l => l.mode === 'room');
+  // Dos habitaciones son la misma si coincide todo menos el identificador.
+  const same = (a, b) => JSON.stringify({ ...a, id: 0 }) === JSON.stringify({ ...b, id: 0 });
 
-  function button(text, action, className) {
-    const b = document.createElement('button');
-    b.textContent = text; b.onclick = action;
-    if (className) b.className = className;
-    return b;
+  function saved() {
+    try { return { open: 0, records: {}, ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; }
+    catch (e) { return { open: 0, records: {} }; }
+  }
+  const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+  function art(moment) {
+    const [sky, far, near, sun] = SKIES[moment];
+    return `<svg viewBox="0 0 75 60" preserveAspectRatio="xMidYMid slice"><rect width="75" height="60" fill="${sky}"/>` +
+      `<circle cx="54" cy="21" r="7" fill="${sun}"/><path fill="${far}" d="M0 46L17 29 30 42 47 27 75 46V60H0z"/>` +
+      `<path fill="${near}" d="M0 46H75V60H0z"/><g fill="${near}"><ellipse cx="6" cy="40" rx="2.5" ry="7"/><ellipse cx="39" cy="41" rx="2" ry="5"/><ellipse cx="68" cy="39" rx="2.5" ry="8"/></g></svg>`;
   }
 
-  // Guarda un cambio en GitHub y vuelve a pintar la lista.
+  // Hoja con las opciones: [icono, texto, acción, peligrosa]
+  function options(title, list) {
+    $('options-title').textContent = title;
+    $('options-list').replaceChildren(...list.map(([name, text, action, danger]) => {
+      const b = document.createElement('button');
+      b.className = danger ? 'option danger' : 'option';
+      b.innerHTML = icon(name);
+      b.append(text);
+      b.onclick = () => { sheet('options', false); action(); };
+      return b;
+    }));
+    sheet('options');
+  }
+
+  // Guarda un cambio en GitHub y vuelve a pintar.
   async function apply(change, message) {
     if (busy) return;
     busy = true; say('Guardando…');
@@ -48,106 +46,81 @@
     catch (e) { say('No se ha guardado. ' + e.message); }
     busy = false; list();
   }
-
-  // Sube o baja entre los de su mismo tipo (niveles o habitaciones).
+  // Cambia una habitación de sitio con la anterior o la siguiente.
   const move = (id, step) => apply(all => {
     const i = all.findIndex(l => l.id === id);
     if (i < 0) return all;
     let j = i + step;
-    while (all[j] && all[j].mode !== all[i].mode) j += step;
+    while (all[j] && all[j].mode !== 'room') j += step;
     if (all[j]) [all[i], all[j]] = [all[j], all[i]];
     return all;
-  }, 'Ordenar niveles');
+  }, 'Ordenar habitaciones');
 
   function rename(level) {
     const name = prompt('Nombre nuevo', level.name)?.trim().slice(0, 40);
     if (!name || name === level.name) return;
     const draft = readDrafts().find(l => l.id === level.id);
     if (draft) saveDraft({ ...draft, name });
-    apply(all => all.map(l => l.id === level.id ? { ...l, name } : l), `Renombrar nivel: ${name}`);
+    apply(all => all.map(l => l.id === level.id ? { ...l, name } : l), `Renombrar habitación: ${name}`);
   }
+  const remove = level => confirm(`¿Borrar "${level.name}" para todos?`) &&
+    apply(all => all.filter(l => l.id !== level.id), `Borrar habitación: ${level.name}`);
 
-  function item(label, play, actions) {
-    const box = document.createElement('div');
-    box.className = 'level';
-    box.append(button(label, play, 'big'));
-    if (actions.length) {
-      const row = document.createElement('div');
-      row.className = 'buttons';
-      row.append(...actions.map(([text, action]) => button(text, action)));
-      box.append(row);
-    }
-    return box;
-  }
-  const edit = level => () => location.href = 'fabrica.html?id=' + encodeURIComponent(level.id);
+  const play = query => location.href = 'historia.html' + query;
+  const edit = level => location.href = 'fabrica.html?id=' + encodeURIComponent(level.id);
 
   function list() {
-    // un borrador idéntico a uno publicado sobra
-    let drafts = readDrafts();
+    let drafts = readDrafts(); // un borrador idéntico a uno publicado sobra
     drafts.filter(d => published.some(p => same(p, d))).forEach(d => removeDraft(d.id));
     drafts = readDrafts();
-    const levels = published.filter(l => l.mode !== 'room'), rooms = published.filter(l => l.mode === 'room');
-    all = [...levels, ...drafts.filter(l => l.mode !== 'room')];
-    officialCount = levels.length;
-    const owner = !!getToken();
-    const rows = (items, play) => items.map((level, n) => {
-      const pending = drafts.some(d => d.id === level.id) ? ' (con cambios sin publicar)' : '';
-      return item(`${n + 1}. ${level.name}${pending}`, play(level, n), managing ? [
-        ['▲ Subir', () => move(level.id, -1)], ['▼ Bajar', () => move(level.id, 1)],
-        ['Nombre', () => rename(level)], ['Editar', edit(level)],
-        ['Borrar', () => confirm(`¿Borrar "${level.name}" para todos?`) &&
-          apply(a => a.filter(l => l.id !== level.id), `Borrar nivel: ${level.name}`)],
-      ] : []);
-    });
-    const story = query => () => location.href = 'historia.html' + query;
-    $('levels').replaceChildren(...rows(levels, (level, n) => () => open(n)));
-    $('rooms').replaceChildren(...rows(rooms, level => story('?desde=' + encodeURIComponent(level.id))));
-    $('story').hidden = !rooms.length;
-    let other = 0; // posición de cada borrador de nivel en "all"
-    $('drafts').replaceChildren(...drafts.map(level => {
-      const isRoom = level.mode === 'room', n = isRoom ? 0 : officialCount + other++;
-      return item((isRoom ? '🚪 ' : '') + (level.name || 'Sin nombre'),
-        isRoom ? story('?borrador=' + encodeURIComponent(level.id)) : () => open(n), [
-          ['Editar', edit(level)],
-          ['Borrar', () => { if (confirm(`¿Borrar el borrador "${level.name}"?`)) { removeDraft(level.id); list(); } }],
-        ]);
+    const all = rooms(), owner = !!getToken(), progress = saved();
+
+    $('days').replaceChildren(...Array.from({ length: Math.ceil(all.length / PER_DAY) }, (_, d) => {
+      const group = all.slice(d * PER_DAY, (d + 1) * PER_DAY), locked = d > progress.open && !owner;
+      const record = progress.records[d], valid = record && record.day === group.map(r => r.id).join();
+      const box = document.createElement('section');
+      box.className = 'day';
+      box.innerHTML = `<header><span class="caps">Día ${d + 1}</span><span></span></header><div class="grid"></div>`;
+      box.querySelector('header span + span').textContent = locked ? 'bloqueado' : valid ? `récord ${clock(record.time)}` : '';
+      box.lastElementChild.append(...group.map((level, n) => {
+        const moment = Math.floor(n / 2), pending = drafts.some(x => x.id === level.id);
+        const b = document.createElement('button');
+        b.className = 'tile' + (moment === 3 ? ' night' : '') + (locked ? ' locked' : '') + (pending ? ' pending' : '');
+        b.disabled = locked;
+        b.innerHTML = art(moment) + `<b>${n + 1}</b>`;
+        b.setAttribute('aria-label', `Habitación ${n + 1}: ${level.name}`);
+        const query = '?desde=' + encodeURIComponent(level.id);
+        b.onclick = () => owner ? options(`${n + 1} · ${level.name}${pending ? ' (cambios sin publicar)' : ''}`, [
+          ['play', 'Jugar desde aquí', () => play(query)],
+          ['edit', 'Editar en la fábrica', () => edit(level)],
+          ['name', 'Cambiar nombre', () => rename(level)],
+          ['up', 'Mover antes', () => move(level.id, -1)],
+          ['down', 'Mover después', () => move(level.id, 1)],
+          ['trash', 'Borrar', () => remove(level), true],
+        ]) : play(query);
+        return b;
+      }));
+      return box;
     }));
-    $('drafts-title').hidden = !drafts.length;
-    $('manage').textContent = managing ? 'Terminar de gestionar' : 'Gestionar niveles';
-    $('hint').hidden = owner || !drafts.length;
-    $('empty').hidden = published.length + drafts.length > 0;
+
+    // borradores de habitaciones que aún no están publicadas
+    const own = drafts.filter(d => !published.some(p => p.id === d.id));
+    $('drafts').replaceChildren(...own.map(level => {
+      const b = document.createElement('button');
+      b.className = 'option';
+      b.textContent = level.name || 'Sin nombre';
+      b.onclick = () => options(level.name || 'Sin nombre', [
+        ['play', 'Probar', () => play('?borrador=' + encodeURIComponent(level.id))],
+        ['edit', 'Editar en la fábrica', () => edit(level)],
+        ['trash', 'Borrar borrador', () => { if (confirm('¿Borrar este borrador?')) { removeDraft(level.id); list(); } }, true],
+      ]);
+      return b;
+    }));
+    $('drafts-box').hidden = !own.length;
+    $('empty').hidden = all.length + own.length > 0;
   }
 
-  $('manage').onclick = () => {
-    if (!getToken()) {
-      say('En este navegador no está la llave. Ábrela en la Fábrica, en "Conexión con GitHub", y vuelve aquí.');
-      return;
-    }
-    managing = !managing; list();
-  };
-  $('add').onclick = () => {
-    try {
-      const level = parseLevel($('code').value.trim());
-      level.id ||= newId();
-      if (!saveDraft(level)) { say('Este navegador no deja guardar.'); return; }
-      $('code').value = ''; say(`Añadido a borradores: ${level.name}`); list();
-    } catch (e) { say('Ese código no es un nivel válido.'); }
-  };
   list();
   // Con llave se lee directamente de GitHub, sin esperar a que la web se actualice.
-  if (getToken()) fetchPublished().then(r => { published = r.list; if (!game) list(); }, e => say(e.message));
-
-  let lostFor = 0; // tras pincharse, un momento para verlo y se reintenta
-  runLoop(() => {
-    if (!game || !started) return;
-    game.step(finger, tool);
-    lostFor = game.lost ? lostFor + CONFIG.step : 0;
-    if (lostFor > 0.9) { lostFor = 0; open(current); started = true; }
-  }, () => {
-    if (!game) return;
-    drawScene(ctx, game.room, game.melon, game.sprites, game.cfg, game.sand);
-    toolBar($('tools'), game.budget, tool, t => tool = t);
-    $('state').textContent = game.won ? '¡Conseguido!' : game.lost ? '¡Pinchado!' : started ? '' : 'Toca para empezar';
-    $('next').hidden = !game.won || current + 1 >= all.length;
-  });
+  if (getToken()) fetchPublished().then(r => { published = r.list; list(); }, e => say(e.message));
 })();

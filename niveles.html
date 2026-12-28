@@ -3,45 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Niveles</title>
-<link rel="stylesheet" href="css/styles.css?v=30762741">
+<meta name="theme-color" content="#f6efe6">
+<title>Días</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400&display=swap">
+<link rel="stylesheet" href="css/styles.css?v=93a05d8d">
 </head>
 <body>
 <main>
-<a class="home" href="index.html">‹ Portada</a>
-<h1><span id="title">Niveles</span> <span id="state"></span></h1>
-<div id="list"><p id="empty">Aún no hay niveles. Crea uno en la <a href="fabrica.html">fábrica</a>.</p>
-<div id="levels"></div>
-<div id="story" hidden>
-<h2>Historia</h2>
-<a class="big" href="historia.html">▶ Jugar la historia</a>
-<div id="rooms"></div>
-</div>
-<div class="buttons"><button id="manage">Gestionar niveles</button></div>
-<h2 id="drafts-title" hidden>Borradores (solo en este móvil)</h2>
-<div id="drafts"></div>
-<p id="hint" hidden>Para publicarlos, conecta tu llave en la <a href="fabrica.html">fábrica</a>.</p>
-<details><summary>Añadir un borrador con su código</summary>
-<textarea id="code" rows="4" aria-label="Código del nivel"></textarea>
-<div class="buttons"><button id="add">Añadir a borradores</button></div>
-</details>
-<p id="msg" role="status"></p></div>
-<div id="play-panel" hidden>
-<canvas id="game"></canvas>
-<div class="buttons tools" id="tools"></div>
-<div class="buttons"><button id="back">Lista</button><button id="retry">Reintentar</button><button id="next" hidden>Siguiente ▶</button></div>
-</div>
+<header class="bar"><a class="icon" href="index.html" aria-label="Portada" data-icon="back"></a><h1 class="title">Días</h1><a class="icon" href="fabrica.html" aria-label="Fábrica" data-icon="plus"></a></header>
+<div id="days"></div>
+<p id="empty" hidden>Aún no hay habitaciones. Crea una en la <a href="fabrica.html">fábrica</a>.</p>
+<section id="drafts-box" class="day" hidden><header><span class="caps">Borradores</span><span>solo en este móvil</span></header><div id="drafts"></div></section>
+<p id="msg" role="status"></p>
 </main>
+<div class="veil" id="options" hidden><div class="sheet"><h2 class="caps" id="options-title"></h2><div id="options-list"></div></div></div>
 <script src="src/core/config.js?v=b3ea6a3d"></script>
-<script src="src/world/room.js?v=55822788"></script>
-<script src="src/world/sand.js?v=ae486a3c"></script>
-<script src="src/physics/melon.js?v=2780c47c"></script>
-<script src="src/render/render.js?v=3e51f801"></script>
 <script src="src/world/level.js?v=cca80282"></script>
 <script src="src/core/store.js?v=7c88612e"></script>
-<script src="src/game/game.js?v=6723523c"></script>
-<script src="src/ui/play.js?v=c2365f72"></script>
+<script src="src/ui/shell.js?v=3c8b3ada"></script>
 <script src="levels/levels.js"></script>
-<script src="src/ui/levels.js?v=bc3aea6d"></script>
+<script src="src/ui/levels.js?v=49ef9f18"></script>
 </body>
 </html>

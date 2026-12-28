@@ -3,32 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Historia</title>
-<link rel="stylesheet" href="css/styles.css?v=30762741">
+<meta name="theme-color" content="#f6efe6">
+<title>Melon Escape</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400&display=swap">
+<link rel="stylesheet" href="css/styles.css?v=93a05d8d">
 </head>
 <body>
 <main>
-<a class="home" href="index.html">‹ Portada</a>
-<h1><span id="title">Historia</span> <span id="state"></span></h1>
-<p id="clock" role="timer"></p>
-<div class="buttons" id="days" hidden></div>
-<p id="empty" hidden>Todavía no hay habitaciones. Créalas en la <a href="fabrica.html">fábrica</a>, con "Habitación de historia".</p>
+<header class="bar"><a class="icon" href="niveles.html" aria-label="Días" data-icon="back"></a><h1 class="title" id="title">Historia</h1><button class="icon plain" id="retry" aria-label="Reintentar habitación" data-icon="retry"></button></header>
+<p id="empty" hidden>Todavía no hay habitaciones. Créalas en la <a href="fabrica.html">fábrica</a>.</p>
 <div id="play-panel">
-<canvas id="game"></canvas>
-<div class="buttons tools" id="tools"></div>
-<div class="buttons"><button id="retry">Reintentar habitación</button><button id="restart">Repetir el día</button></div>
+<div class="dots" id="dots"></div>
+<canvas id="game" class="stage"></canvas>
+<p id="state" role="status"></p>
+<div class="tools" id="tools"></div>
+<p class="clock" id="clock" role="timer"></p>
+<button class="link" id="restart">Repetir el día</button>
 </div>
 </main>
 <script src="src/core/config.js?v=b3ea6a3d"></script>
 <script src="src/world/room.js?v=55822788"></script>
 <script src="src/world/sand.js?v=ae486a3c"></script>
 <script src="src/physics/melon.js?v=2780c47c"></script>
-<script src="src/render/render.js?v=3e51f801"></script>
+<script src="src/render/render.js?v=58e56f90"></script>
 <script src="src/world/level.js?v=cca80282"></script>
 <script src="src/core/store.js?v=7c88612e"></script>
 <script src="src/game/game.js?v=6723523c"></script>
-<script src="src/ui/play.js?v=c2365f72"></script>
+<script src="src/ui/shell.js?v=3c8b3ada"></script>
+<script src="src/ui/play.js?v=f04b6c41"></script>
 <script src="levels/levels.js"></script>
-<script src="src/ui/story.js?v=b0d82671"></script>
+<script src="src/ui/story.js?v=fc3cd1d1"></script>
 </body>
 </html>

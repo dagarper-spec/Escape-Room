@@ -1,5 +1,6 @@
 // Lo común a la fábrica y a los niveles: lienzo, dedo, bucle y partida.
-const TOOL_NAMES = { sand: '⏳ Arena', water: '💧 Agua', wood: '🪵 Madera', fire: '🔥 Fuego', steam: '💨 Vapor' };
+const TOOL_NAMES = { sand: 'Arena', water: 'Agua', wood: 'Madera', fire: 'Fuego', steam: 'Vapor' };
+const TOOL_COLORS = { sand: '#eec27d', water: '#6fb7d6', wood: '#a9744f', fire: '#e27d68', steam: '#c9cfe0' };
 
 // width: ancho visible en unidades del juego (la historia ve algo más que una habitación).
 function fingerOn(canvas, on, width = CONFIG.width) {
@@ -35,12 +36,15 @@ function toolBar(box, budget, chosen, pick) {
     box.replaceChildren(...names.map(t => {
       const b = document.createElement('button');
       b.dataset.tool = t; b.onclick = () => pick(t);
+      b.className = 'tool';
+      b.style.setProperty('--c', TOOL_COLORS[t]);
+      b.innerHTML = `<i></i>${TOOL_NAMES[t]}<small></small>`;
       return b;
     }));
   }
   for (const b of box.children) {
-    const t = b.dataset.tool, text = `${TOOL_NAMES[t]} ${budget[t]}`;
-    if (b.textContent !== text) b.textContent = text;
+    const t = b.dataset.tool, left = b.lastElementChild, text = String(budget[t]);
+    if (left.textContent !== text) left.textContent = text;
     b.setAttribute('aria-pressed', t === chosen);
   }
 }

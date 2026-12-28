@@ -39,6 +39,10 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 - Los borradores se guardan solos en el móvil. Publicar, ordenar, renombrar y borrar se hace desde el propio juego, con una llave de GitHub que solo se guarda en el navegador.
 - Los publicados viven en `levels/levels.js`, un nivel por línea.
 
+## Menús
+- Estilo claro y plano (inspirado en Monument Valley), con el melón en pixel art con volumen. Primer paso hecho: menús. Pendiente: escenario y objetos.
+- Solo modo historia: Días (8 habitaciones cada uno) y Fábrica por familias (Terreno, Elementos, Objetos). Los niveles sueltos están en `levels/archivo/`.
+
 ## Siguiente
 1. Hecho: roca en bloques y tubo de metal. El melón vuelca al asomar por el borde de una pieza dibujada.
 2. Modo historia **(en pruebas)**: habitaciones de una pantalla, sin paredes; el melón pasa a la siguiente a la misma altura y velocidad; franja de entrada libre; materiales propios de cada habitación; pinchos y reintentar; cronómetro y récord. Una sola fábrica con selector. Las habitaciones forman días de 8 según su orden (amanecer, día, atardecer y noche, 2 cada uno); cada día tiene su récord y, al completarlo, se puede empezar en el siguiente. El fondo tiene parallax: montes y árboles se desplazan según avanza el melón, también en los niveles sueltos.

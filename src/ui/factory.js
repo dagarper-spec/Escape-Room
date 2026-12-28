@@ -5,7 +5,7 @@
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16, CATA_GAIN = 2.6, CATA_MIN = 60, CATA_MAX = 180, FAN_MIN = 24, FAN_MAX = 88;
-  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -31,7 +31,7 @@
     preview.sprites = makeSprites(preview.melon.a, preview.melon.b);
   }
   const remember = () => { undo.push(data()); if (undo.length > 40) undo.shift(); };
-  function restore(text) { level = parseLevel(text); level.id ||= newId(); cells = decodeCells(level.cells); refresh(); syncForm(); }
+  function restore(text) { level = parseLevel(text); level.id ||= newId(); cells = decodeCells(level.cells); asRoom(); refresh(); syncForm(); }
 
   const isRoom = () => level.mode === 'room';
   const minX = () => isRoom() ? ENTRY : CONFIG.wall; // en habitaciones, la entrada queda libre
@@ -207,36 +207,33 @@
     $('edit-panel').hidden = on;
     $('play-tools').hidden = !on;
     $('play-tools').dataset.tools = '';
-    $('play').textContent = on ? '■ Parar' : '▶ Probar';
+    $('publish').hidden = on;
+    $('play').textContent = on ? 'Parar' : 'Probar';
     say(on ? 'Probando: pinta con lo que le has dado al jugador.' : '');
   }
 
-  function showMode() {
-    $('m-level').setAttribute('aria-pressed', !isRoom());
-    $('m-room').setAttribute('aria-pressed', isRoom());
-    $('t-exit').hidden = isRoom();
-    $('mode-help').textContent = isRoom()
-      ? 'Habitación: se supera cruzando el borde derecho. La franja de la izquierda es la entrada y queda libre.'
-      : 'Nivel: se supera llegando a la bandera.';
-    if (isRoom() && tool === 'exit') { tool = 'stone'; pressed(); }
+  // Solo hay historia: cualquier nivel antiguo pasa a ser habitación.
+  function asRoom() {
+    if (isRoom()) return;
+    level.mode = 'room';
+    clearEntry();
   }
-  function setMode(mode) {
-    if ((level.mode || 'level') === mode) return;
-    remember();
-    level.cells = encodeCells(cells);
-    level.mode = mode === 'room' ? 'room' : undefined;
-    if (isRoom()) clearEntry();
-    refresh(); showMode(); keep();
+  // Familias: solo se ve la del grupo elegido.
+  function family(name) {
+    document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === name));
+    document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== name);
   }
-  $('m-level').onclick = () => setMode('level');
-  $('m-room').onclick = () => setMode('room');
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => family(b.dataset.tab));
+  $('notes').onclick = () => sheet('s-notes');
+  $('menu').onclick = () => sheet('s-menu');
+  $('open-code').onclick = () => { $('code').value = ''; sheet('s-code'); };
+  $('open-github').onclick = () => sheet('s-github');
 
   EDIT_TOOLS.forEach(t => $('t-' + t).onclick = () => { tool = t; pressed(); });
   const pressed = () => EDIT_TOOLS.forEach(t => $('t-' + t).setAttribute('aria-pressed', t === tool));
 
   function syncForm() {
     $('name').value = level.name;
-    showMode();
     for (const t in TOOL_NAMES) $('n-' + t).value = level.tools[t] || 0;
   }
   $('name').oninput = () => level.name = $('name').value;
@@ -249,15 +246,15 @@
   $('play').onclick = () => setPlaying(!game);
   $('undo').onclick = () => { if (undo.length) { restore(undo.pop()); keep(); } };
   $('new').onclick = () => {
-    remember(); restore(JSON.stringify({ ...emptyLevel(), id: newId(), mode: level.mode }));
-    store(); say('Nuevo. El anterior sigue en Niveles, en Borradores o en Publicados.');
+    remember(); restore(JSON.stringify({ ...emptyLevel(), id: newId(), mode: 'room' }));
+    store(); say('Nuevo. El anterior sigue en Días o en Borradores.');
   };
 
   $('publish').onclick = async () => {
     const copy = JSON.parse(data());
     copy.name = copy.name.trim();
-    if (!copy.name) { say('Ponle un nombre antes de publicar.'); scrollTo(0, 0); return; }
-    if (!getToken()) { $('github').open = true; say('Para publicar, conecta antes tu llave de GitHub (abajo).'); scrollTo(0, 0); return; }
+    if (!copy.name) { say('Ponle un nombre antes de publicar.'); scrollTo(0, 0); $('name').focus(); return; }
+    if (!getToken()) { sheet('s-github'); say('Para publicar, conecta antes tu llave de GitHub.'); return; }
     $('publish').disabled = true; say('Publicando…'); scrollTo(0, 0);
     try {
       const oldId = copy.id;
@@ -291,7 +288,7 @@
       try { await checkWrite(); say('Llave comprobada: puedes publicar.'); }
       catch (e) { setToken(''); say(e.message); }
     }
-    linked(); scrollTo(0, 0);
+    linked(); scrollTo(0, 0); if (getToken()) sheet('s-github', false);
   };
   $('unlink').onclick = () => { setToken(''); linked(); say('Llave borrada de este navegador.'); };
   linked();
@@ -310,7 +307,7 @@
   }
   $('copy').onclick = () => {
     const text = data();
-    $('code').value = text; $('code-box').open = true; $('code').select();
+    $('code').value = text; sheet('s-code'); $('code').select();
     navigator.clipboard?.writeText(text).then(() => say('Código copiado: pégalo en el chat.'),
       () => say('Copia el texto del cuadro y pégalo en el chat.'));
   };
@@ -350,11 +347,11 @@
     }
     if (game) {
       toolBar($('play-tools'), game.budget, playTool, t => playTool = t);
-      $('state').textContent = game.won ? (isRoom() ? '¡Superada!' : '¡Conseguido!') : game.lost ? '¡Pinchado!' : 'Probando';
-    } else $('state').textContent = 'Dibujando';
+      $('state').textContent = game.won ? '¡Superada!' : game.lost ? '¡Pinchado!' : 'Probando';
+    } else $('state').textContent = '';
   }
 
-  refresh(); syncForm(); pressed();
+  asRoom(); refresh(); syncForm(); pressed(); family('terrain');
   const wanted = new URLSearchParams(location.search).get('id');
   if (wanted) openFromList(wanted);
   runLoop(() => { if (game) game.step(finger, playTool); }, draw);

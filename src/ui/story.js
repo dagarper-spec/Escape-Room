@@ -33,19 +33,6 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { return false; }
     return best;
   }
-  function showDays() {
-    const unlocked = saved().open;
-    $('days').hidden = days() < 2 || query.has('borrador');
-    $('days').replaceChildren(...Array.from({ length: days() }, (_, d) => {
-      const b = document.createElement('button');
-      b.textContent = d > unlocked ? `🔒 Día ${d + 1}` : `Día ${d + 1}`;
-      b.disabled = d > unlocked;
-      b.setAttribute('aria-pressed', d === dayOf(index));
-      b.onclick = () => { first = d * PER_DAY; restart(); };
-      return b;
-    }));
-  }
-
   function enter(i, carried) {
     index = i; finger = null; lostFor = 0;
     game = createGame(rooms[i], CONFIG, carried);
@@ -54,13 +41,17 @@
     }
     $('tools').dataset.tools = '';
     const inDay = i % PER_DAY, count = Math.min(PER_DAY, rooms.length - i + inDay);
-    $('title').textContent = `Día ${dayOf(i) + 1} · ${MOMENTS[Math.floor(inDay / 2)]} · ${inDay + 1}/${count}`;
+    $('title').textContent = `Día ${dayOf(i) + 1} · ${MOMENTS[Math.floor(inDay / 2)]}`;
+    $('dots').replaceChildren(...Array.from({ length: count }, (_, n) => {
+      const dot = document.createElement('i');
+      dot.className = n <= inDay ? 'on' : '';
+      return dot;
+    }));
   }
   function restart() {
     time = 0; started = false; finished = false; previous = null; cam = 0; note = ''; noteTime = 0;
     whole = first % PER_DAY === 0;
     enter(first);
-    showDays();
     $('state').textContent = '';
   }
   // Reintentar: como se entró, con los materiales repuestos. El reloj sigue.
@@ -84,7 +75,6 @@
           noteTime = 4; time = 0; whole = true;
         }
         enter(index + 1, carried);
-        if (dayDone) showDays();
       } else {
         finished = true;
         $('state').textContent = best ? `¡Día ${day + 1} completado! Nuevo récord` : `¡Día ${day + 1} completado!`;
@@ -119,7 +109,7 @@
     room(game, 0, {});
     toolBar($('tools'), game.budget, tool, t => tool = t);
     const best = record(dayOf(index));
-    $('clock').textContent = `⏱ ${clock(time)}` + (best === null ? '' : ` · récord ${clock(best)}`);
+    $('clock').textContent = `${clock(time)}` + (best === null ? '' : ` · récord ${clock(best)}`);
     if (!finished) $('state').textContent = game.lost ? '¡Pinchado!' : !started ? 'Toca para empezar' : noteTime ? note : '';
   }
 

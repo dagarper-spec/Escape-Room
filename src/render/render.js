@@ -117,7 +117,7 @@ const DAY = [
   mood('#05071a #080b24 #0b102e #0f1538 #131b42 #17214c #1c2855 #222f5c', [54, 18, 6], '#181d3c #0d0f20 #12172c #2c2a42 #13172c #222238 #151524 #172628 #213331',
     { disc: '#f4f6ff', halo: '190,205,255', cloud: 'rgba(160,180,255,.08)', stars: true })
 ];
-const MOMENTS = ['Amanecer', 'Día', 'Atardecer', 'Noche'];
+const MOMENTS = ['Amanecer', 'Mediodía', 'Atardecer', 'Noche'];
 // el escenario de siempre (niveles sueltos y fábrica): amanecer con el sol a la derecha
 const DAWN = { ...DAY[0], sun: [108, 58, 7.5] };
 
