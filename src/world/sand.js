@@ -421,6 +421,18 @@ function createSand(cfg) {
     }
   }
 
+  // Hasta dónde llega el aire: lo cortan paredes, piezas, madera y arena posada.
+  function reach(x, y, dx, dy, max) {
+    for (let d = 2.5; d < max; d++) {
+      const cx = Math.floor(x + dx * d), cy = Math.floor(y + dy * d);
+      if (cx < 0 || cx >= W || cy >= H) return d;
+      if (cy < 0) continue;
+      const i = cy * W + cx, c = cells[i];
+      if (solid[i] || c === 5 || c === 6 || (isSand(c) && !moving[i])) return d;
+    }
+    return max;
+  }
+
   function erase(px, py, radius) {
     for (let y = Math.max(0, Math.floor(py - radius)); y <= Math.min(H - 1, py + radius); y++) {
       for (let x = Math.max(0, Math.floor(px - radius)); x <= Math.min(W - 1, px + radius); x++) {
@@ -430,6 +442,6 @@ function createSand(cfg) {
     }
   }
 
-  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight, carry };
+  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight, carry, reach };
 }
 if (typeof module !== 'undefined') module.exports = { createSand };

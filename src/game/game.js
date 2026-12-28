@@ -12,6 +12,7 @@ const SPIKE_REACH = 1.2; // los pinchos asoman esto sobre su línea
 const BUTTON_HALF = 5;   // medio ancho de un botón
 const BUTTON_SAND = 10;  // granos encima que lo mantienen pulsado
 const DOOR_SPEED = 40;   // unidades por segundo
+const FAN_HALF = 6;      // medio ancho del ventilador y de su chorro
 const DOOR_STUB = 1.5;   // lo que sigue asomando con la puerta abierta
 
 const line = ([x0, y0, x1, y1]) => segment(x0, y0, x1 === x0 && y1 === y0 ? x1 + 0.1 : x1, y1);
@@ -27,9 +28,14 @@ function buildLevelRoom(level, cfg) {
   room.spikes = (level.spikes || []).map(s => Object.assign(line(s), { r: 1 }));
   room.pads = (level.pads || []).map(s => Object.assign(line(s), { r: 1.5, pad: true, squash: 0 }));
   room.belts = (level.belts || []).map(s => Object.assign(line(s), { r: 2, u: Math.sign(s[2] - s[0]) * cfg.beltSpeed, acc: 0 }));
+  room.fans = (level.fans || []).map(([x, y, xf, yf]) => {
+    const range = Math.hypot(xf - x, yf - y) || 1, dx = (xf - x) / range, dy = (yf - y) / range;
+    const body = Object.assign(line([x - dy * FAN_HALF, y + dx * FAN_HALF, x + dy * FAN_HALF, y - dx * FAN_HALF]), { r: 1.5 });
+    return { x, y, dx, dy, range, reach: range, body };
+  });
   room.buttons = (level.buttons || []).map(([x, y]) => ({ x, y, down: false, plate: line([x - 4, y, x + 4, y]) }));
   room.doors = (level.doors || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, open: 0 }));
-  room.segments.push(...room.strokes, ...room.pads, ...room.belts, ...room.rocks, ...room.doors);
+  room.segments.push(...room.strokes, ...room.pads, ...room.belts, ...room.fans.map(f => f.body), ...room.rocks, ...room.doors);
   room.exit = isRoom ? null : level.exit;
   return room;
 }
@@ -73,13 +79,28 @@ function stepDoors(room, sand, melon, dt) {
   }
 }
 
+// El chorro empuja al melón, más cuanto más cerca; lo que se interponga lo corta.
+function stepFans(room, sand, melon, cfg) {
+  for (const f of room.fans) {
+    f.reach = sand.reach(f.x, f.y, f.dx, f.dy, f.range);
+    const rx = melon.x - f.x, ry = melon.y - f.y;
+    const along = rx * f.dx + ry * f.dy, across = Math.abs(rx * f.dy - ry * f.dx);
+    if (along <= 0 || along - melon.b > f.reach || across > FAN_HALF + melon.b / 2) continue;
+    const force = (f.dy < -0.5 ? cfg.fanLift : cfg.fanPush) * Math.max(0, 1 - along / f.range);
+    const push = force - cfg.fanDrag * (melon.vx * f.dx + melon.vy * f.dy);
+    if (force > 25) wake(melon);
+    if (melon.asleep) continue;
+    melon.vx += f.dx * push * cfg.step; melon.vy += f.dy * push * cfg.step;
+  }
+}
+
 // "carried": el melón tal como salió de la habitación anterior.
 function createGame(level, base, carried) {
   const isRoom = level.mode === 'room';
   // en los niveles las rampas se dibujan; en las habitaciones la arena y el agua no salen
   const cfg = { ...base, rampDeg: 0, wall: isRoom ? 1 : base.wall };
   const room = buildLevelRoom(level, cfg), sand = createSand(cfg);
-  sand.reset({ ...room, strokes: room.strokes.concat(room.spikes, room.pads, room.belts) });
+  sand.reset({ ...room, strokes: room.strokes.concat(room.spikes, room.pads, room.belts, room.fans.map(f => f.body)) });
   const cells = decodeCells(level.cells);
   if (isRoom) for (let y = 0; y < cfg.height; y++) cells.fill(0, y * cfg.width, y * cfg.width + 16);
   sand.load(cells);
@@ -110,6 +131,7 @@ function createGame(level, base, carried) {
         budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool]);
       }
       if (room.buttons.length) stepDoors(room, sand, melon, cfg.step);
+      stepFans(room, sand, melon, cfg);
       for (const p of room.pads) p.squash = Math.max(0, p.squash - 5 * cfg.step);
       sand.step(melon, halfLength(melon), hit);
       for (const b of room.belts) {

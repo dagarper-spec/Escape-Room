@@ -21,6 +21,9 @@ const CONFIG = {
   padStop: 30,            // golpes más flojos que esto ya no rebotan en ella
   beltSpeed: 18,          // cinta transportadora: unidades por segundo
   beltGrip: 90,           // lo que tarda el melón en coger su velocidad
+  fanLift: 360,           // ventilador hacia arriba: empuje junto a las aspas (gravedad 180)
+  fanPush: 130,           // ventilador de lado o hacia abajo
+  fanDrag: 2.5,           // el aire frena las sacudidas
   waterPush: 0.2,         // empujón de cada gota que cae sobre el melón
   buoyancy: 1.7,          // flotación: >1 flota; cuanto más, más asoma
   waterDrag: 3,           // el agua frena

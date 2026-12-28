@@ -459,6 +459,33 @@ function drawBelts(ctx, belts) {
   }
 }
 
+// Ventilador: rejilla con aspas que giran y rachas de aire hasta donde llega.
+function drawFans(ctx, fans) {
+  if (!fans || !fans.length) return;
+  const t = performance.now() / 1000;
+  for (const f of fans) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(Math.atan2(f.dy, f.dx)); // el chorro sale hacia +x
+    ctx.fillStyle = 'rgba(220,245,255,.85)';
+    for (let i = 0; i < 9; i++) {
+      const d = 3 + (t * 34 + i * 17.3) % Math.max(1, f.range - 3), lane = ((i * 5) % 9) - 4;
+      const len = Math.min(5, f.reach - d);
+      if (len > 0) { ctx.globalAlpha = 1 - d / f.range; ctx.fillRect(d, lane * 1.3, len, 0.5); }
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#1c2230'; ctx.fillRect(-2.5, -7, 4.5, 14);
+    ctx.fillStyle = '#7b879c'; ctx.fillRect(-2.5, -7, 1, 14);
+    ctx.fillStyle = '#c7d2e0';
+    for (let i = 0; i < 2; i++) { // aspas vistas de canto
+      const h = Math.sin(t * 22 + i * Math.PI / 2) * 5.5;
+      ctx.fillRect(-0.8 + i * 1.2, Math.min(0, h), 0.9, Math.abs(h));
+    }
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(1.4, -7, 0.6, 14);
+    ctx.restore();
+  }
+}
+
 // Botón: placa a ras de su apoyo; se hunde y cambia de color al pulsarlo.
 function drawButtons(ctx, buttons) {
   for (const b of buttons || []) {
@@ -511,6 +538,7 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   drawStrokes(ctx, room.strokes);
   drawSpikes(ctx, room.spikes);
   drawBelts(ctx, room.belts);
+  drawFans(ctx, room.fans);
   drawPads(ctx, room.pads);
   drawDoors(ctx, room.doors);
   drawButtons(ctx, room.buttons);
