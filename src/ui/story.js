@@ -100,11 +100,13 @@
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
     const hour = index % PER_DAY;
+    // lo andado en total: así el fondo no salta al cambiar de habitación
+    const walk = index * W + game.melon.x;
     // mientras la cámara se desliza, el cielo pasa poco a poco de una hora a la siguiente
     if (cam < 0 && previous) {
-      drawStoryBackdrop(ctx, game.cfg, index * W + cam, W, (index - 1) % PER_DAY);
-      drawStoryBackdrop(ctx, game.cfg, index * W + cam, W, hour, 1 + cam / W);
-    } else drawStoryBackdrop(ctx, game.cfg, index * W + cam, W, hour);
+      drawBackdrop(ctx, game.cfg, walk, (index - 1) % PER_DAY);
+      drawBackdrop(ctx, game.cfg, walk, hour, 1 + cam / W);
+    } else drawBackdrop(ctx, game.cfg, walk, hour);
     const view = { ...game.cfg, wall: 0 };
     const room = (g, offset, state) => {
       if (offset - cam >= W || offset - cam + W <= 0) return;

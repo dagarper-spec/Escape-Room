@@ -84,20 +84,13 @@ function drawScenery(ctx, room, cfg) {
     scenery.width = W * 2; scenery.height = H * 2;
     const g = scenery.getContext('2d');
     g.scale(2, 2);
-    paintOrchard(g, cfg);
-    paintSoil(g, room, cfg);
+    paintSoil(g, room, cfg); // solo el suelo: el fondo se mueve aparte
   }
   ctx.drawImage(scenery, 0, 0, W, H);
 }
 
 // Azar fijo: el paisaje sale igual cada vez.
 const noise = n => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v); };
-
-function paintOrchard(g, cfg) {
-  paintSky(g, cfg.width);
-  paintHills(g, cfg);
-  paintField(g, cfg);
-}
 
 // Los colores de un día: cuatro momentos de dos habitaciones cada uno.
 // sky: 8 franjas · sun: [x, y, radio] · land: [monte lejano, tronco, copa, fruta, monte cercano, valla, tierra, hierba, brillo]
@@ -109,9 +102,9 @@ const DAY = [
   mood('#2f3566 #454078 #63497e #86557c #a86672 #c67c66 #de9860 #efb567', [34, 52, 7.5], '#77496a #3a2838 #44354a #a65d4a #52394d #6b4a42 #3f323a #42553a #55693f',
     { disc: '#ffc468' }),
   // día
-  mood('#3f7fc4 #4f91d0 #62a3da #78b5e2 #91c5e8 #abd4ec #c6e2ee #deeee8', [48, 30, 7], '#6f9fae #5a3d2b #3f7a45 #e2623f #5c8c52 #9a7148 #6d5a38 #4c8a3c #6fae48',
+  mood('#3f7fc4 #4f91d0 #62a3da #78b5e2 #91c5e8 #abd4ec #c6e2ee #deeee8', [48, 30, 7], '#93bcd0 #7a6660 #6d9a98 #e08a70 #8db0a0 #a98560 #8a7048 #a99c48 #cdbd62',
     { disc: '#fff1a8', halo: '255,250,200', cloud: 'rgba(255,255,255,.75)' }),
-  mood('#2f73c2 #3f86cf #5299d9 #68ace1 #82bee8 #9fceec #bddded #d8ebe6', [72, 16, 7], '#689aab #54392a #38723f #d9533a #53854b #916a43 #665433 #458235 #67a642',
+  mood('#2f73c2 #3f86cf #5299d9 #68ace1 #82bee8 #9fceec #bddded #d8ebe6', [72, 16, 7], '#8cb5cc #75605a #66938f #da8068 #85a999 #a27e5a #836a43 #a29442 #c6b65c',
     { disc: '#fff6c4', halo: '255,252,215', cloud: 'rgba(255,255,255,.75)' }),
   // atardecer
   mood('#32366e #574078 #82467a #ab4e6f #cc5c5c #e3744a #f0923f #f6b04a', [96, 40, 8], '#8a4560 #3d2430 #4f3040 #c4553a #5d3442 #70443a #43302f #4d4a30 #66603a',
@@ -144,13 +137,20 @@ function paintSky(g, wide, pal = DAWN) {
     }
   }
   if (pal.stars) for (const [x, y] of [[-2, -1], [1.5, 2], [2, -2.5]]) box('rgba(120,130,170,.45)', sx + x, sy + y, 1.5, 1.5); // cráteres
-  for (const [x, y, len] of [[18, 22, 26], [62, 34, 18], [96, 14, 22], [40, 50, 14]]) {
-    box(pal.cloud, x, y, len, 1.5);
-    box(pal.cloud, x + 4, y - 1.5, len * 0.55, 1.5);
-  }
 }
 
-function paintHills(g, cfg, pal = DAWN) {
+// Nubes que cruzan el cielo despacio, cada una a su paso.
+function drawClouds(ctx, color, wide) {
+  const t = performance.now() / 1000;
+  ctx.fillStyle = color;
+  [[18, 22, 26, 1.4], [62, 34, 18, 0.9], [96, 14, 22, 1.1], [40, 50, 14, 0.7]].forEach(([x, y, len, speed]) => {
+    const cx = (x + t * speed + len) % (wide + len) - len;
+    ctx.fillRect(cx, y, len, 1.5);
+    ctx.fillRect(cx + 4, y - 1.5, len * 0.55, 1.5);
+  });
+}
+
+function paintHills(g, cfg, pal = DAWN, part = 'all') {
   const { width: W, floor: F } = cfg;
   const [far, trunk, leaf, fruit, near] = pal.land;
   const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
@@ -161,7 +161,8 @@ function paintHills(g, cfg, pal = DAWN) {
       box(color, x, y, 1, F - y);
     }
   };
-  hill(far, 68, 5, 0.055, 1);
+  if (part !== 'trees') hill(far, 68, 5, 0.055, 1);
+  if (part === 'far') return;
   // árboles frutales
   for (const [x, y, r] of [[16, 70, 8], [34, 74, 6], [78, 72, 7], [126, 70, 9]]) {
     box(trunk, x - 1, y, 2, 12);
@@ -188,42 +189,49 @@ function paintField(g, cfg, pal = DAWN) {
   }
 }
 
-// Fondo de la historia en tres capas que se mueven a distinta velocidad.
-// "hour" es la habitación dentro del día (0-7); las capas se pintan una vez.
-const hours = [];
-function drawStoryBackdrop(ctx, cfg, scroll, wide, hour = 0, alpha = 1) {
+// Fondo en capas. "walk" es lo que lleva andado el melón: cuanto más cerca está una
+// capa, más se desplaza en sentido contrario. Cielo y valla no se mueven.
+// "hour" es la habitación dentro del día (0-7) o null fuera de la historia.
+const PARALLAX = { far: 0.05, trees: 0.16 };
+const hours = new Map();
+function drawBackdrop(ctx, cfg, walk, hour = null, alpha = 1) {
   const { width: W, height: H } = cfg;
-  const pal = DAY[hour];
-  if (!hours[hour]) {
-    const layer = (w, paint) => {
+  const pal = hour === null ? DAWN : DAY[hour];
+  let layers = hours.get(hour);
+  if (!layers) {
+    const layer = paint => {
       const cv = document.createElement('canvas');
-      cv.width = w * 2; cv.height = H * 2;
+      cv.width = W * 2; cv.height = H * 2;
       const g = cv.getContext('2d');
       g.scale(2, 2); paint(g);
       return cv;
     };
-    hours[hour] = [layer(wide, g => paintSky(g, wide, pal)), layer(W, g => paintHills(g, cfg, pal)), layer(W, g => paintField(g, cfg, pal))];
+    layers = [layer(g => paintSky(g, W, pal)), layer(g => paintHills(g, cfg, pal, 'far')),
+      layer(g => paintHills(g, cfg, pal, 'trees')), layer(g => paintField(g, cfg, pal))];
+    hours.set(hour, layers);
   }
-  const layers = hours[hour];
+  const [sky, far, trees, field] = layers;
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.drawImage(layers[0], 0, 0, wide, H);
-  // las capas cercanas se repiten en espejo para que no se note la unión
-  [[layers[1], 0.3], [layers[2], 0.65]].forEach(([image, speed]) => {
-    const shift = scroll * speed;
-    for (let i = Math.floor(shift / W); i * W - shift < wide; i++) {
+  ctx.drawImage(sky, 0, 0, W, H);
+  drawClouds(ctx, pal.cloud, W);
+  // las capas que se mueven se repiten en espejo para que no se note la unión
+  for (const [image, speed] of [[far, PARALLAX.far], [trees, PARALLAX.trees]]) {
+    const shift = walk * speed;
+    for (let i = Math.floor(shift / W); i * W - shift < W; i++) {
       ctx.save();
       ctx.translate(i * W - shift, 0);
       if (i & 1) { ctx.translate(W, 0); ctx.scale(-1, 1); }
       ctx.drawImage(image, 0, 0, W, H);
       ctx.restore();
     }
-  });
+  }
+  ctx.drawImage(field, 0, 0, W, H);
   // de noche, luciérnagas
   if (pal.stars) {
     const t = performance.now() / 1000;
     for (let i = 0; i < 9; i++) {
-      const x = (noise(i * 5) * wide + Math.sin(t * 0.4 + i) * 7 + wide) % wide, y = 64 + noise(i * 11) * 22 + Math.sin(t * 0.7 + i * 2) * 3;
+      const x = (noise(i * 5) * W + Math.sin(t * 0.4 + i) * 7 + W) % W, y = 64 + noise(i * 11) * 22 + Math.sin(t * 0.7 + i * 2) * 3;
       ctx.globalAlpha = alpha * Math.max(0, Math.sin(t * 1.6 + i * 2.3));
       ctx.fillStyle = '#e7ff8a'; ctx.fillRect(x, y, 0.8, 0.8);
     }
@@ -601,6 +609,7 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   if (view) drawSoil(ctx, cfg);
   else {
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    drawBackdrop(ctx, cfg, melon.x);
     drawScenery(ctx, room, cfg);
   }
   ctx.imageSmoothingEnabled = false;
