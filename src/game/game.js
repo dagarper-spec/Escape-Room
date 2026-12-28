@@ -12,6 +12,8 @@ const SPIKE_REACH = 1.2; // los pinchos asoman esto sobre su línea
 const BUTTON_HALF = 5;   // medio ancho de un botón
 const BUTTON_SAND = 10;  // granos encima que lo mantienen pulsado
 const DOOR_SPEED = 40;   // unidades por segundo
+const CATA_SAND = 50;    // granos en el cubo que cargan la catapulta
+const CATA_WAIT = 0.35;  // lo que tarda en saltar una vez cargada y con el melón
 const FAN_HALF = 6;      // medio ancho del ventilador y de su chorro
 const DOOR_STUB = 1.5;   // lo que sigue asomando con la puerta abierta
 
@@ -33,9 +35,11 @@ function buildLevelRoom(level, cfg) {
     const body = Object.assign(line([x - dy * FAN_HALF, y + dx * FAN_HALF, x + dy * FAN_HALF, y - dx * FAN_HALF]), { r: 1.5 });
     return { x, y, dx, dy, range, reach: range, body };
   });
+  room.catapults = (level.catapults || []).map(makeCatapult);
+  const cataParts = room.catapults.flatMap(c => c.parts);
   room.buttons = (level.buttons || []).map(([x, y]) => ({ x, y, down: false, plate: line([x - 4, y, x + 4, y]) }));
   room.doors = (level.doors || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, open: 0 }));
-  room.segments.push(...room.strokes, ...room.pads, ...room.belts, ...room.fans.map(f => f.body), ...room.rocks, ...room.doors);
+  room.segments.push(...room.strokes, ...room.pads, ...room.belts, ...room.fans.map(f => f.body), ...cataParts, ...room.rocks, ...room.doors);
   room.exit = isRoom ? null : level.exit;
   return room;
 }
@@ -94,13 +98,40 @@ function stepFans(room, sand, melon, cfg) {
   }
 }
 
+// Cuchara a ras de su apoyo y, detrás y en alto (se pasa por debajo), el cubo.
+function makeCatapult([x, y, vx, vy]) {
+  const side = Math.sign(vx) || 1, cx = x - side * 17;
+  const piece = (s, r) => Object.assign(line(s), { r });
+  const spoon = piece([x - 6, y - 0.3, x + 6, y - 0.3], 0.8);
+  const cup = { x0: cx - 6, y0: y - 26, x1: cx + 6, y1: y - 17 };
+  const parts = [spoon, piece([cup.x0 - 1, cup.y1, cup.x1 + 1, cup.y1], 1),
+    piece([cup.x0 - 1, cup.y0, cup.x0 - 1, cup.y1], 1), piece([cup.x1 + 1, cup.y0, cup.x1 + 1, cup.y1], 1)];
+  return { x, y, vx, vy, side, cup, spoon, parts, fill: 0, wait: 0, swing: 0 };
+}
+
+// Con el cubo lleno y el melón en la cuchara: lo lanza siempre igual y vacía el cubo.
+function stepCatapults(room, sand, melon, dt) {
+  for (const c of room.catapults) {
+    const { x0, y0, x1, y1 } = c.cup;
+    c.fill = Math.min(1, sand.weight(x0, y0, x1, y1) / CATA_SAND);
+    c.swing = Math.max(0, c.swing - 1.5 * dt);
+    c.wait = c.fill >= 1 && pricked(melon, [c.spoon]) ? c.wait + dt : 0;
+    if (c.wait < CATA_WAIT) continue;
+    wake(melon);
+    melon.x += Math.sign(c.vx) * 0.5; melon.y -= 1;
+    melon.vx = c.vx; melon.vy = c.vy; melon.w = 0; melon.count = 0;
+    sand.empty(x0, y0, x1, y1);
+    c.wait = 0; c.fill = 0; c.swing = 1;
+  }
+}
+
 // "carried": el melón tal como salió de la habitación anterior.
 function createGame(level, base, carried) {
   const isRoom = level.mode === 'room';
   // en los niveles las rampas se dibujan; en las habitaciones la arena y el agua no salen
   const cfg = { ...base, rampDeg: 0, wall: isRoom ? 1 : base.wall };
   const room = buildLevelRoom(level, cfg), sand = createSand(cfg);
-  sand.reset({ ...room, strokes: room.strokes.concat(room.spikes, room.pads, room.belts, room.fans.map(f => f.body)) });
+  sand.reset({ ...room, strokes: room.strokes.concat(room.spikes, room.pads, room.belts, room.fans.map(f => f.body), room.catapults.flatMap(c => c.parts)) });
   const cells = decodeCells(level.cells);
   if (isRoom) for (let y = 0; y < cfg.height; y++) cells.fill(0, y * cfg.width, y * cfg.width + 16);
   sand.load(cells);
@@ -132,6 +163,7 @@ function createGame(level, base, carried) {
       }
       if (room.buttons.length) stepDoors(room, sand, melon, cfg.step);
       stepFans(room, sand, melon, cfg);
+      stepCatapults(room, sand, melon, cfg.step);
       for (const p of room.pads) p.squash = Math.max(0, p.squash - 5 * cfg.step);
       sand.step(melon, halfLength(melon), hit);
       for (const b of room.belts) {

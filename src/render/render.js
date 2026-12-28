@@ -486,6 +486,26 @@ function drawFans(ctx, fans) {
   }
 }
 
+// Catapulta: cuchara, brazo y cubo de contrapeso, con una barra que marca lo lleno que está.
+function drawCatapults(ctx, list) {
+  for (const c of list || []) {
+    const { x0, y0, x1, y1 } = c.cup, mid = (x0 + x1) / 2, hinge = c.x - c.side * 8;
+    const stroke = (color, width, ...p) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke();
+    };
+    stroke('rgba(90,56,30,.75)', 1.2, mid, y1, hinge, c.y - 1); // tirante
+    const lift = c.swing * 10;
+    stroke('#3b2314', 2.4, hinge, c.y - 0.5, c.x + c.side * 6, c.y - 0.3 - lift);
+    stroke('#c8873f', 1.2, hinge, c.y - 0.5, c.x + c.side * 6, c.y - 0.3 - lift);
+    stroke('#3b2314', 3, x0 - 1, y0, x0 - 1, y1, x1 + 1, y1, x1 + 1, y0);
+    stroke('#a8662f', 1.6, x0 - 1, y0, x0 - 1, y1, x1 + 1, y1, x1 + 1, y0);
+    ctx.fillStyle = '#1c2230'; ctx.fillRect(x0 - 1, y1 + 2, x1 - x0 + 2, 1.6);
+    ctx.fillStyle = c.fill >= 1 ? '#4ade80' : '#facc15'; ctx.fillRect(x0 - 0.6, y1 + 2.4, (x1 - x0 + 1.2) * c.fill, 0.8);
+    ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(hinge, c.y - 1, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 // Botón: placa a ras de su apoyo; se hunde y cambia de color al pulsarlo.
 function drawButtons(ctx, buttons) {
   for (const b of buttons || []) {
@@ -539,6 +559,7 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   drawSpikes(ctx, room.spikes);
   drawBelts(ctx, room.belts);
   drawFans(ctx, room.fans);
+  drawCatapults(ctx, room.catapults);
   drawPads(ctx, room.pads);
   drawDoors(ctx, room.doors);
   drawButtons(ctx, room.buttons);

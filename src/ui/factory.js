@@ -4,8 +4,8 @@
   const canvas = $('game'), ctx = canvas.getContext('2d');
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
-  const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16, FAN_MIN = 24, FAN_MAX = 88;
-  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
+  const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16, CATA_GAIN = 2.6, CATA_MIN = 60, CATA_MAX = 180, FAN_MIN = 24, FAN_MAX = 88;
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'exit', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -63,12 +63,17 @@
     for (const key of ['rocks', 'doors']) level[key] = (level[key] || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
     level.buttons = (level.buttons || []).filter(b => b[0] > ENTRY);
     level.fans = (level.fans || []).filter(f => f[0] > ENTRY);
+    level.catapults = (level.catapults || []).filter(([x, , vx]) => x - (vx < 0 ? 6 : 24) > ENTRY);
   }
   function eraseStrokes(p) {
     const miss = ([x0, y0, x1, y1]) => p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1;
     level.rocks = (level.rocks || []).filter(miss);
     level.doors = (level.doors || []).filter(miss);
     level.fans = (level.fans || []).filter(([x, y]) => Math.hypot(p.x - x, p.y - y) > 7);
+    level.catapults = (level.catapults || []).filter(([x, y, vx]) => { // cuchara o cubo
+      const cx = x - (Math.sign(vx) || 1) * 17;
+      return Math.hypot(p.x - x, p.y - y) > 7 && Math.hypot(p.x - cx, p.y - y + 21) > 8;
+    });
     level.buttons = (level.buttons || []).filter(([x, y]) => Math.abs(p.x - x) > 6 || Math.abs(p.y - y) > 4);
     const far = ([x0, y0, x1, y1]) => {
       const dx = x1 - x0, dy = y1 - y0;
@@ -110,10 +115,9 @@
     const bottom = Math.min(CONFIG.floor, Math.max(y1, y0 + DOOR_MIN));
     return [x0, Math.min(y0, bottom - DOOR_MIN), x1, bottom];
   }
-  // El botón cae desde donde se toca hasta la roca, tubo o suelo que haya debajo.
-  function place(p) {
-    const x = Math.max(minX() + 5, Math.min(CONFIG.width - CONFIG.wall - 5, Math.round(p.x)));
-    let y = Math.max(0, Math.round(p.y));
+  // Primer apoyo (roca, tubo o suelo) bajo un punto.
+  function surfaceY(x, from) {
+    let y = Math.max(0, Math.round(from));
     const solid = () => (level.rocks || []).some(([x0, y0, x1, y1]) => x > x0 && x < x1 && y >= y0 && y < y1) ||
       level.strokes.some(([x0, y0, x1, y1]) => {
         const dx = x1 - x0, dy = y1 - y0;
@@ -121,6 +125,29 @@
         return Math.hypot(x - x0 - dx * t, y - y0 - dy * t) <= STROKE_R;
       });
     while (y < CONFIG.floor && !solid()) y++;
+    return y;
+  }
+  // La catapulta se apoya donde se empieza a arrastrar y dispara hacia donde se arrastra.
+  function catapult(a, b) {
+    let vx = (b.x - a.x) * CATA_GAIN, vy = Math.min(-20, (b.y - a.y) * CATA_GAIN);
+    const speed = Math.hypot(vx, vy), k = Math.max(CATA_MIN, Math.min(CATA_MAX, speed)) / speed;
+    vx = Math.round(vx * k); vy = Math.round(vy * k);
+    const back = vx < 0 ? -1 : 1, x = Math.round(Math.max(minX() + (back > 0 ? 25 : 7), Math.min(CONFIG.width - CONFIG.wall - (back > 0 ? 7 : 25), a.x)));
+    return [x, surfaceY(x, a.y), vx, vy];
+  }
+  // Recorrido previsto del melón, en puntos (solo en la fábrica).
+  function drawArc([x, y, vx, vy]) {
+    ctx.fillStyle = '#fde68a';
+    for (let t = 0.08; t < 3; t += 0.08) {
+      const px = x + vx * t, py = y - 7 + vy * t + CONFIG.gravity * t * t / 2;
+      if (px < 0 || px > CONFIG.width || py > CONFIG.floor) break;
+      if (py > 0) ctx.fillRect(px - 0.6, py - 0.6, 1.2, 1.2);
+    }
+  }
+  // El botón cae desde donde se toca hasta la roca, tubo o suelo que haya debajo.
+  function place(p) {
+    const x = Math.max(minX() + 5, Math.min(CONFIG.width - CONFIG.wall - 5, Math.round(p.x)));
+    const y = surfaceY(x, p.y);
     level.buttons = [...(level.buttons || []).filter(b => Math.abs(b[0] - x) > 10 || b[1] !== y), [x, y]];
   }
 
@@ -132,7 +159,7 @@
 
   function edit(kind, p) {
     if (kind === 'down') remember();
-    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes' || tool === 'pad' || tool === 'belt' || tool === 'fan' || tool === 'door') {
+    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes' || tool === 'pad' || tool === 'belt' || tool === 'fan' || tool === 'catapult' || tool === 'door') {
       if (kind === 'down') line = { a: snap(p), b: snap(p) };
       if (!line) return;
       line.b = snap(p);
@@ -143,6 +170,7 @@
       line = null;
       if (a.x === b.x && a.y === b.y) { undo.pop(); return; }
       if (tool === 'stone') level.strokes.push([a.x, a.y, b.x, b.y]);
+      else if (tool === 'catapult') (level.catapults ||= []).push(catapult(a, b));
       else if (tool === 'fan') (level.fans ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'belt') (level.belts ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'pad') (level.pads ||= []).push([a.x, a.y, b.x, b.y]);
@@ -313,8 +341,12 @@
       ctx.fillRect(Math.min(line.a.x, line.b.x), Math.min(line.a.y, line.b.y),
         Math.abs(line.b.x - line.a.x) || GRID, Math.abs(line.b.y - line.a.y) || GRID);
     } else if (line) {
-      ctx.strokeStyle = tool === 'wood' ? '#a16207' : tool === 'pad' ? '#2f7de1' : tool === 'belt' ? '#facc15' : tool === 'fan' ? '#38bdf8' : '#94a3b8'; ctx.lineWidth = tool === 'wood' ? 4 : 3;
+      ctx.strokeStyle = tool === 'wood' ? '#a16207' : tool === 'pad' ? '#2f7de1' : tool === 'belt' ? '#facc15' : tool === 'fan' ? '#38bdf8' : tool === 'catapult' ? '#c8873f' : '#94a3b8'; ctx.lineWidth = tool === 'wood' ? 4 : 3;
       ctx.beginPath(); ctx.moveTo(line.a.x, line.a.y); ctx.lineTo(line.b.x, line.b.y); ctx.stroke();
+    }
+    if (!game) {
+      (level.catapults || []).forEach(drawArc);
+      if (line && tool === 'catapult') drawArc(catapult(line.a, line.b));
     }
     if (game) {
       toolBar($('play-tools'), game.budget, playTool, t => playTool = t);

@@ -433,6 +433,16 @@ function createSand(cfg) {
     return max;
   }
 
+  // Vacía de arena un rectángulo (el cubo de la catapulta al disparar).
+  function empty(x0, y0, x1, y1) {
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y++) {
+      for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x++) {
+        const i = y * W + x;
+        if (isSand(cells[i])) cells[i] = anchored[i] = moving[i] = 0;
+      }
+    }
+  }
+
   function erase(px, py, radius) {
     for (let y = Math.max(0, Math.floor(py - radius)); y <= Math.min(H - 1, py + radius); y++) {
       for (let x = Math.max(0, Math.floor(px - radius)); x <= Math.min(W - 1, px + radius); x++) {
@@ -442,6 +452,6 @@ function createSand(cfg) {
     }
   }
 
-  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight, carry, reach };
+  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight, carry, reach, empty };
 }
 if (typeof module !== 'undefined') module.exports = { createSand };
