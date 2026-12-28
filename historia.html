@@ -7,11 +7,11 @@
 <title>Melon Escape</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400&display=swap">
-<link rel="stylesheet" href="css/styles.css?v=93a05d8d">
+<link rel="stylesheet" href="css/styles.css?v=11714e22">
 </head>
 <body>
 <main>
-<header class="bar"><a class="icon" href="niveles.html" aria-label="Días" data-icon="back"></a><h1 class="title" id="title">Historia</h1><button class="icon plain" id="retry" aria-label="Reintentar habitación" data-icon="retry"></button></header>
+<header class="bar"><a class="icon" href="niveles.html" aria-label="Días" data-icon="back"></a><h1 class="title" id="title">Historia</h1><span class="icon plain"></span></header>
 <p id="empty" hidden>Todavía no hay habitaciones. Créalas en la <a href="fabrica.html">fábrica</a>.</p>
 <div id="play-panel">
 <div class="dots" id="dots"></div>
@@ -21,12 +21,13 @@
 <p class="clock" id="clock" role="timer"></p>
 <button class="link" id="restart">Repetir el día</button>
 </div>
+<div class="foot"><button class="pill retry" id="retry" data-icon="retry">Reintentar</button></div>
 </main>
 <script src="src/core/config.js?v=b3ea6a3d"></script>
 <script src="src/world/room.js?v=55822788"></script>
 <script src="src/world/sand.js?v=ae486a3c"></script>
 <script src="src/physics/melon.js?v=2780c47c"></script>
-<script src="src/render/render.js?v=58e56f90"></script>
+<script src="src/render/render.js?v=59a6e4fb"></script>
 <script src="src/world/level.js?v=cca80282"></script>
 <script src="src/core/store.js?v=7c88612e"></script>
 <script src="src/game/game.js?v=6723523c"></script>

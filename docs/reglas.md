@@ -40,7 +40,7 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 - Los publicados viven en `levels/levels.js`, un nivel por línea.
 
 ## Menús
-- Estilo claro y plano (inspirado en Monument Valley), con el melón en pixel art con volumen. Primer paso hecho: menús. Pendiente: escenario y objetos.
+- Estilo claro y plano (inspirado en Monument Valley), con el melón en pixel art con volumen. Hechos los menús, el escenario y los objetos en plano. Reintentar va abajo.
 - Solo modo historia: Días (8 habitaciones cada uno) y Fábrica por familias (Terreno, Elementos, Objetos). Los niveles sueltos están en `levels/archivo/`.
 
 ## Siguiente

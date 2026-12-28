@@ -137,7 +137,7 @@
   }
   // Recorrido previsto del melón, en puntos (solo en la fábrica).
   function drawArc([x, y, vx, vy]) {
-    ctx.fillStyle = '#fde68a';
+    ctx.fillStyle = '#fffaf4';
     for (let t = 0.08; t < 3; t += 0.08) {
       const px = x + vx * t, py = y - 7 + vy * t + CONFIG.gravity * t * t / 2;
       if (px < 0 || px > CONFIG.width || py > CONFIG.floor) break;
@@ -320,25 +320,25 @@
     const scene = game || preview;
     drawScene(ctx, scene.room, scene.melon, scene.sprites, isRoom() ? { ...scene.cfg, wall: 0 } : scene.cfg, scene.sand);
     if (isRoom()) { // por dónde entra y por dónde sale
-      ctx.fillStyle = 'rgba(94,234,212,.12)';
+      ctx.fillStyle = 'rgba(255,250,244,.22)';
       if (!game) ctx.fillRect(0, 0, ENTRY, CONFIG.floor);
-      ctx.fillStyle = 'rgba(250,204,21,.8)';
+      ctx.fillStyle = 'rgba(213,100,77,.85)';
       for (let y = 10; y < CONFIG.floor - 6; y += 14) {
         ctx.beginPath(); ctx.moveTo(CONFIG.width - 4, y); ctx.lineTo(CONFIG.width - 0.5, y + 3); ctx.lineTo(CONFIG.width - 4, y + 6); ctx.fill();
       }
     }
     if (!game) {
-      ctx.fillStyle = 'rgba(148,163,184,.25)';
+      ctx.fillStyle = 'rgba(61,58,92,.22)';
       for (let y = GRID * 2; y < CONFIG.floor; y += GRID * 2) {
         for (let x = GRID * 2; x < CONFIG.width - CONFIG.wall; x += GRID * 2) ctx.fillRect(x - 0.25, y - 0.25, 0.5, 0.5);
       }
     }
     if (line && (tool === 'rock' || tool === 'door')) {
-      ctx.fillStyle = tool === 'door' ? 'rgba(196,106,69,.6)' : 'rgba(153,150,170,.6)';
+      ctx.fillStyle = tool === 'door' ? 'rgba(213,116,94,.65)' : 'rgba(205,189,184,.7)';
       ctx.fillRect(Math.min(line.a.x, line.b.x), Math.min(line.a.y, line.b.y),
         Math.abs(line.b.x - line.a.x) || GRID, Math.abs(line.b.y - line.a.y) || GRID);
     } else if (line) {
-      ctx.strokeStyle = tool === 'wood' ? '#a16207' : tool === 'pad' ? '#2f7de1' : tool === 'belt' ? '#facc15' : tool === 'fan' ? '#38bdf8' : tool === 'catapult' ? '#c8873f' : '#94a3b8'; ctx.lineWidth = tool === 'wood' ? 4 : 3;
+      ctx.strokeStyle = tool === 'wood' ? '#a9744f' : tool === 'pad' ? '#3f9c98' : tool === 'belt' ? '#3d3a5c' : tool === 'fan' ? '#fffaf4' : tool === 'catapult' ? '#a9744f' : '#55527a'; ctx.lineWidth = tool === 'wood' ? 4 : 3;
       ctx.beginPath(); ctx.moveTo(line.a.x, line.a.y); ctx.lineTo(line.b.x, line.b.y); ctx.stroke();
     }
     if (!game) {
