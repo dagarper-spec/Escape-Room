@@ -43,6 +43,9 @@ Pixel art mejorado: melón liso y con volumen, escenario plano, luz y efectos, f
 - Estilo claro y plano (inspirado en Monument Valley), con el melón de líneas y colores suaves, pero con volumen (luz, sombra y brillo). Hechos los menús, el escenario y los objetos en plano. Reintentar va abajo.
 - Solo modo historia: Días (8 habitaciones cada uno) y Fábrica por familias (Terreno, Elementos, Objetos). Los niveles sueltos están en `levels/archivo/`.
 
+## Sonido
+- Efectos (Kenney, CC0) y música del pueblo copiados de «Ceniza y arena» a `audio/`; se eligen en `src/audio/sound.js`. Solo en el modo historia, con botón para silenciar. Faltan agua, arena, fuego y ventilador. **(en pruebas)**
+
 ## Siguiente
 1. Hecho: roca en bloques y tubo de metal. El melón vuelca al asomar por el borde de una pieza dibujada.
 2. Modo historia **(en pruebas)**: habitaciones de una pantalla, sin paredes; el melón pasa a la siguiente a la misma altura y velocidad; franja de entrada libre; materiales propios de cada habitación; pinchos y reintentar; cronómetro y récord. Una sola fábrica con selector. Las habitaciones forman días de 8 según su orden (amanecer, día, atardecer y noche, 2 cada uno); cada día tiene su récord y, al completarlo, se puede empezar en el siguiente. El fondo tiene parallax: montes y árboles se desplazan según avanza el melón, también en los niveles sueltos.
