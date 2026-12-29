@@ -15,6 +15,10 @@
   let from = 0, slide = 1; // de dónde salió la cámara y cuánto lleva del viaje (0..1)
   // arranca y frena sin tirones
   const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
+  // La cámara se ladea un poco hacia el lado donde está el melón. Es tan poco que
+  // no esconde nada, y se queda quieta mientras hay un dedo en la pantalla.
+  const LEAN = 2; // unidades como mucho (la habitación mide 140)
+  let lean = 0;
   let sprites;
   const sound = createSound(), mute = $('mute');
   const showMute = () => {
@@ -63,7 +67,7 @@
     }));
   }
   function restart() {
-    time = 0; started = false; finished = false; previous = null; cam = 0; slide = 1; note = ''; noteTime = 0;
+    time = 0; started = false; finished = false; previous = null; cam = 0; slide = 1; lean = 0; note = ''; noteTime = 0;
     whole = first % PER_DAY === 0;
     enter(first);
     $('state').textContent = '';
@@ -75,7 +79,7 @@
     if (!game || !started || finished) return;
     time += CONFIG.step;
     noteTime = Math.max(0, noteTime - CONFIG.step);
-    game.step(finger && { x: finger.x + cam, y: finger.y }, tool);
+    game.step(finger && { x: finger.x + cam + lean, y: finger.y }, tool);
     sound.step(game);
     lostFor = game.lost ? lostFor + CONFIG.step : 0;
     if (lostFor > 0.9) retry();
@@ -98,6 +102,10 @@
     // al cambiar de habitación la cámara se desliza hasta la nueva
     slide = Math.min(1, slide + CONFIG.step / SLIDE);
     cam = slide < 1 ? from * (1 - ease(slide)) : 0;
+    if (!finger) {
+      const side = Math.max(-1, Math.min(1, game.melon.x / W * 2 - 1));
+      lean += (side * LEAN - lean) * (1 - Math.exp(-2 * CONFIG.step));
+    }
   }
 
   function draw() {
@@ -114,9 +122,10 @@
     } else drawBackdrop(ctx, game.cfg, walk, hour);
     const view = { ...game.cfg, wall: 0 };
     const room = (g, offset, state) => {
-      if (offset - cam >= W || offset - cam + W <= 0) return;
+      const x = offset - cam - lean;
+      if (x >= W || x + W <= 0) return;
       ctx.save();
-      ctx.translate(offset - cam, 0);
+      ctx.translate(x, 0);
       drawScene(ctx, g.room, g.melon, sprites, view, g.sand, state);
       ctx.restore();
     };
