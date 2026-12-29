@@ -26,7 +26,7 @@ Cada celda es un material con reglas cortas. Se calcula de abajo arriba.
 Los bloques activos de 64×64 se dejan para cuando el mapa crezca.
 
 ## Gráficos
-Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondos por área.
+Pixel art mejorado: melón liso y con volumen, escenario plano, luz y efectos, fondos por área.
 
 ## Plan
 1. Melón solo en una sala con rampa: que ruede y repose bien. **Hecho**: forma 1,40, modo mixto (los demás en `archivo/movimientos/`).
@@ -40,7 +40,7 @@ Pixel art mejorado: melón con más detalle que el terreno, luz y efectos, fondo
 - Los publicados viven en `levels/levels.js`, un nivel por línea.
 
 ## Menús
-- Estilo claro y plano (inspirado en Monument Valley), con el melón en pixel art con volumen. Hechos los menús, el escenario y los objetos en plano. Reintentar va abajo.
+- Estilo claro y plano (inspirado en Monument Valley), con el melón de líneas y colores suaves, pero con volumen (luz, sombra y brillo). Hechos los menús, el escenario y los objetos en plano. Reintentar va abajo.
 - Solo modo historia: Días (8 habitaciones cada uno) y Fábrica por familias (Terreno, Elementos, Objetos). Los niveles sueltos están en `levels/archivo/`.
 
 ## Siguiente

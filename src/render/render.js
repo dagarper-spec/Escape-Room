@@ -1,11 +1,12 @@
 // Solo dibuja: lee el estado y no lo modifica.
 const SCALE = 6;
 
-// El melón se calcula píxel a píxel en cada fotograma: así gira sin dientes
+// El melón se calcula punto a punto en cada fotograma: así gira sin dientes
 // de sierra y la luz del sol se queda quieta aunque él ruede.
-const MELON_PX = 3;                      // píxeles por unidad (3 veces más fino que el terreno)
+const MELON_PX = SCALE;                  // un punto por píxel del lienzo: líneas suaves
 const SUN = [0.55, -0.62, 0.56];         // de dónde viene la luz: arriba a la derecha
-const DITHER = [0, 0.5, 0.75, 0.25];     // trama 2×2 para degradar como en pixel art
+const smooth = (lo, hi, v) => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
+const blend = (from, to, t) => [0, 1, 2].map(i => from[i] + (to[i] - from[i]) * t);
 
 function makeSprites(a, b) {
   const n = Math.ceil(a * 2 * MELON_PX) + 2;
@@ -18,14 +19,11 @@ function makeSprites(a, b) {
 // Color de la piel. Todo se repite 9 veces alrededor, como exige la rodadura de frente.
 function skin(u, around) {
   const k = around * 9;
-  if (u > 0.985 || (u > 0.965 && Math.cos(k) > 0.3)) return [122, 84, 38];  // rabito en estrella
-  if (u > 0.965) return [160, 160, 66];
-  if (u < -0.975) return [92, 80, 40];                                       // la otra punta
-  const wave = Math.sin(k + Math.sin(u * 14) * 0.7 + Math.sin(u * 37 + Math.cos(k)) * 0.35);
-  const speck = Math.sin(u * 61 + Math.sin(k) * 3) * Math.sin(u * 23 - Math.cos(k * 2) * 4);
-  if (wave > 0.62) return speck > 0.55 ? [30, 92, 44] : [18, 68, 36];        // raya oscura
-  if (wave > 0.4) return speck > 0 ? [18, 68, 36] : [46, 122, 50];           // borde dentado
-  return speck > 0.5 ? [132, 190, 72] : speck < -0.55 ? [62, 138, 52] : [92, 164, 60];
+  const wave = Math.sin(k + Math.sin(u * 14) * 0.55 + Math.sin(u * 31 + Math.cos(k)) * 0.2);
+  let color = blend([150, 204, 108], [70, 142, 84], smooth(0.22, 0.46, wave));   // raya
+  color = blend(color, [52, 116, 78], smooth(0.66, 0.92, wave));                // su centro
+  color = blend(color, [128, 160, 104], smooth(0.955, 0.985, -u));               // la otra punta
+  return blend(color, [166, 126, 96], smooth(0.962, 0.978, u + 0.008 * Math.cos(k))); // rabito
 }
 
 // yaw: giro hacia el espectador; roll: inclinación en la pantalla.
@@ -43,32 +41,25 @@ function paintMelon(sp, yaw, roll) {
     // corte del rayo de visión con el elipsoide girado; z apunta al espectador
     const B = 2 * X * c * s * (1 / (b * b) - 1 / (a * a));
     const C = X * X * (c * c / (a * a) + s * s / (b * b)) + Y * Y / (b * b) - 1;
-    const disc = B * B - 4 * A * C;
-    if (disc < 0) { d[i + 3] = 0; continue; }
-    const Z = (-B + Math.sqrt(disc)) / (2 * A);
+    // borde: distancia a la silueta (una elipse de semiejes e, b) para suavizarlo
+    const e2 = A / (A * (c * c / (a * a) + s * s / (b * b)) - (c * s * (1 / (b * b) - 1 / (a * a))) ** 2);
+    const inside = (1 - X * X / e2 - Y * Y / (b * b)) / (2 * Math.hypot(X / e2, Y / (b * b)) || 1e-6);
+    const cover = Math.min(1, inside * MELON_PX + 0.5);
+    if (cover <= 0) { d[i + 3] = 0; continue; }
+    const Z = (-B + Math.sqrt(Math.max(0, B * B - 4 * A * C))) / (2 * A);
     const lx = c * X - s * Z, lz = s * X + c * Z; // punto sobre la piel del melón
     const color = skin(lx / a, Math.atan2(Y, lz));
     // normal de la piel, devuelta a la pantalla para iluminarla
     const ux = lx / (a * a), uy = Y / (b * b), uz = lz / (b * b);
     const vx = c * ux + s * uz, vz = -s * ux + c * uz;
     const wx = vx * cr - uy * sr, wy = vx * sr + uy * cr, len = Math.hypot(wx, wy, vz);
-    const facing = (wx * SUN[0] + wy * SUN[1] + vz * SUN[2]) / len;
-    const step = Math.floor(Math.max(0, facing) * 5 + DITHER[(py & 1) * 2 + (px & 1)]) / 5;
-    const light = 0.42 + step * 0.78;
-    const shine = facing > 0.965 ? 90 : facing > 0.93 && (px + py) & 1 ? 55 : 0;
-    const rim = vz / len < 0.45 && wx > 0 && wy > -0.2 * len ? 40 : 0; // reflejo cálido del atardecer
-    d[i] = color[0] * light * 1.05 + shine + rim;
-    d[i + 1] = color[1] * light + shine + rim * 0.45;
-    d[i + 2] = color[2] * light * (step < 0.3 ? 1.35 : 0.9) + shine * 0.7; // sombra algo azulada
-    d[i + 3] = 255;
-  }
-  // contorno oscuro para que destaque sobre cualquier fondo
-  for (let py = 0; py < n; py++) for (let px = 0; px < n; px++) {
-    const i = (py * n + px) * 4;
-    if (!d[i + 3]) continue;
-    if (!d[i - 1] || !d[i + 7] || !d[i - n * 4 + 3] || !d[i + n * 4 + 3]) {
-      d[i] *= 0.4; d[i + 1] *= 0.4; d[i + 2] *= 0.45;
-    }
+    const facing = Math.max(0, (wx * SUN[0] + wy * SUN[1] + vz * SUN[2]) / len);
+    // volumen: del lado en sombra (lavanda, como los montes) al brillo cálido
+    let out = blend([color[0] * 0.52, color[1] * 0.58, color[2] * 0.7], [color[0] * 1.08, color[1] * 1.07, color[2]], smooth(0, 0.85, facing));
+    out = blend(out, [244, 246, 214], 0.55 * smooth(0.82, 1, facing));
+    if (wx > 0) out = blend(out, [246, 196, 164], 0.3 * smooth(0.55, 0.1, vz / len)); // reflejo del cielo
+    out = blend(out, [46, 70, 78], 0.55 * smooth(0.75, 0.1, inside));                  // contorno fino y suave
+    d[i] = out[0]; d[i + 1] = out[1]; d[i + 2] = out[2]; d[i + 3] = 255 * cover;
   }
   sp.g.putImageData(sp.img, 0, 0);
 }
