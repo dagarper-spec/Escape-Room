@@ -33,3 +33,12 @@ w.melon.x = 50; w.melon.y = 80; w.melon.asleep = false; w.melon.count = 0;
 run(w, 1.2);
 console.log(`llega el melón: x=${w.melon.x.toFixed(0)}`);
 assert(w.melon.x > 65);
+
+// cubo en sitio propio (lejos de la cuchara): la arena de ese cubo la dispara igual
+const f = createGame(level({ melon: { x: 60, y: 82 }, catapults: [[60, 92, 60, -120, 25, 45]] }), CFG), e = f.room.catapults[0];
+run(f, 2);
+assert(e.cup.x0 === 19 && e.cup.y1 === 45, 'cubo mal colocado');
+let shot = false;
+for (let i = 0; i < 5 / CFG.step; i++) { f.step(!shot && i % 2 === 0 ? { x: 25, y: 30 } : null, 'sand'); shot ||= e.swing > 0; }
+assert(shot && f.melon.x > 75, 'el cubo aparte no dispara');
+console.log('cubo aparte: ok');

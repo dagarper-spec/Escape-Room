@@ -98,12 +98,15 @@ function stepFans(room, sand, melon, cfg) {
   }
 }
 
-// Cuchara a ras de su apoyo y, detrás y en alto (se pasa por debajo), el cubo.
-function makeCatapult([x, y, vx, vy]) {
-  const side = Math.sign(vx) || 1, cx = x - side * 17;
+// Cuchara a ras de su apoyo y, donde se quiera, el cubo que la dispara (cx, cy: centro y base).
+function cupSpot([x, y, vx, , cx, cy]) { // sin sitio propio: detrás y en alto
+  return [cx ?? x - (Math.sign(vx) || 1) * 17, cy ?? y - 17];
+}
+function makeCatapult(data) {
+  const [x, y, vx, vy] = data, [cx, cy] = cupSpot(data), side = Math.sign(vx) || 1;
   const piece = (s, r) => Object.assign(line(s), { r });
   const spoon = piece([x - 6, y - 0.3, x + 6, y - 0.3], 0.8);
-  const cup = { x0: cx - 6, y0: y - 26, x1: cx + 6, y1: y - 17 };
+  const cup = { x0: cx - 6, y0: cy - 9, x1: cx + 6, y1: cy };
   const parts = [spoon, piece([cup.x0 - 1, cup.y1, cup.x1 + 1, cup.y1], 1),
     piece([cup.x0 - 1, cup.y0, cup.x0 - 1, cup.y1], 1), piece([cup.x1 + 1, cup.y0, cup.x1 + 1, cup.y1], 1)];
   return { x, y, vx, vy, side, cup, spoon, parts, fill: 0, wait: 0, swing: 0 };
@@ -181,4 +184,4 @@ function createGame(level, base, carried) {
   };
   return game;
 }
-if (typeof module !== 'undefined') module.exports = { createGame, buildLevelRoom };
+if (typeof module !== 'undefined') module.exports = { createGame, buildLevelRoom, cupSpot };

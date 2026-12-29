@@ -5,7 +5,7 @@
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16, CATA_GAIN = 2.6, CATA_MIN = 60, CATA_MAX = 180, FAN_MIN = 24, FAN_MAX = 88;
-  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'erase'];
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'cup', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -63,16 +63,16 @@
     for (const key of ['rocks', 'doors']) level[key] = (level[key] || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
     level.buttons = (level.buttons || []).filter(b => b[0] > ENTRY);
     level.fans = (level.fans || []).filter(f => f[0] > ENTRY);
-    level.catapults = (level.catapults || []).filter(([x, , vx]) => x - (vx < 0 ? 6 : 24) > ENTRY);
+    level.catapults = (level.catapults || []).filter(c => c[0] - 6 > ENTRY && cupSpot(c)[0] - 7 > ENTRY);
   }
   function eraseStrokes(p) {
     const miss = ([x0, y0, x1, y1]) => p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1;
     level.rocks = (level.rocks || []).filter(miss);
     level.doors = (level.doors || []).filter(miss);
     level.fans = (level.fans || []).filter(([x, y]) => Math.hypot(p.x - x, p.y - y) > 7);
-    level.catapults = (level.catapults || []).filter(([x, y, vx]) => { // cuchara o cubo
-      const cx = x - (Math.sign(vx) || 1) * 17;
-      return Math.hypot(p.x - x, p.y - y) > 7 && Math.hypot(p.x - cx, p.y - y + 21) > 8;
+    level.catapults = (level.catapults || []).filter(c => { // tocando la cuchara o el cubo
+      const [cx, cy] = cupSpot(c);
+      return Math.hypot(p.x - c[0], p.y - c[1]) > 7 && Math.hypot(p.x - cx, p.y - cy + 4) > 8;
     });
     level.buttons = (level.buttons || []).filter(([x, y]) => Math.abs(p.x - x) > 6 || Math.abs(p.y - y) > 4);
     const far = ([x0, y0, x1, y1]) => {
@@ -132,8 +132,18 @@
     let vx = (b.x - a.x) * CATA_GAIN, vy = Math.min(-20, (b.y - a.y) * CATA_GAIN);
     const speed = Math.hypot(vx, vy), k = Math.max(CATA_MIN, Math.min(CATA_MAX, speed)) / speed;
     vx = Math.round(vx * k); vy = Math.round(vy * k);
-    const back = vx < 0 ? -1 : 1, x = Math.round(Math.max(minX() + (back > 0 ? 25 : 7), Math.min(CONFIG.width - CONFIG.wall - (back > 0 ? 7 : 25), a.x)));
+    const x = Math.round(Math.max(minX() + 7, Math.min(CONFIG.width - CONFIG.wall - 7, a.x)));
     return [x, surfaceY(x, a.y), vx, vy];
+  }
+  // Lleva el cubo de una catapulta (la de cuchara más cercana) a donde se toca.
+  function moveCup(p) {
+    const list = level.catapults || [];
+    if (!list.length) { say('Primero coloca una catapulta.'); return; }
+    const near = list.reduce((a, b) => Math.hypot(b[0] - p.x, b[1] - p.y) < Math.hypot(a[0] - p.x, a[1] - p.y) ? b : a);
+    const cx = Math.round(Math.max(minX() + 7, Math.min(CONFIG.width - CONFIG.wall - 7, p.x)));
+    const cy = Math.round(Math.max(10, Math.min(CONFIG.floor - 1, p.y + 4)));
+    near.splice(4, 2, cx, cy);
+    for (let y = cy - 10; y <= cy + 1; y++) cells.fill(0, y * CONFIG.width + cx - 7, y * CONFIG.width + cx + 7);
   }
   // Recorrido previsto del melón, en puntos (solo en la fábrica).
   function drawArc([x, y, vx, vy]) {
@@ -170,7 +180,10 @@
       line = null;
       if (a.x === b.x && a.y === b.y) { undo.pop(); return; }
       if (tool === 'stone') level.strokes.push([a.x, a.y, b.x, b.y]);
-      else if (tool === 'catapult') (level.catapults ||= []).push(catapult(a, b));
+      else if (tool === 'catapult') {
+        (level.catapults ||= []).push(catapult(a, b));
+        tool = 'cup'; pressed(); say('Ahora toca donde quieres su cubo (o déjalo donde está).');
+      }
       else if (tool === 'fan') (level.fans ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'belt') (level.belts ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'pad') (level.pads ||= []).push([a.x, a.y, b.x, b.y]);
@@ -179,6 +192,7 @@
       else if (tool === 'door') (level.doors ||= []).push(door(a, b));
       else woodLine(a, b);
     } else if (tool === 'button') place(p);
+    else if (tool === 'cup') moveCup(p);
     else if (tool === 'melon') level.melon = inside(p);
     else if (tool === 'exit') level.exit = inside(p);
     else if (tool === 'erase') { eraseStrokes(p); brush(p, 'erase'); }

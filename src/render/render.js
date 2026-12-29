@@ -467,7 +467,9 @@ function drawCatapults(ctx, list) {
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke();
     };
-    stroke('rgba(61,58,92,.55)', 0.6, mid, y1, hinge, c.y - 1); // tirante
+    ctx.setLineDash([1.5, 1.8]);
+    stroke('rgba(61,58,92,.5)', 0.5, mid, y1 + 4, hinge, c.y - 1); // cuerda que une cubo y cuchara
+    ctx.setLineDash([]);
     const lift = c.swing * 10;
     stroke('#a9744f', 2, hinge, c.y - 0.5, c.x + c.side * 6, c.y - 0.3 - lift);
     stroke('#a9744f', 2.2, x0 - 1, y0, x0 - 1, y1, x1 + 1, y1, x1 + 1, y0);

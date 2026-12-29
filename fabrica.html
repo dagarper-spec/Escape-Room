@@ -32,7 +32,7 @@
 <div data-panel="elements"><div class="items"><button class="item" id="t-sand" data-icon="sand">Arena</button><button class="item" id="t-water" data-icon="water">Agua</button><button class="item" id="t-fire" data-icon="fire">Fuego</button></div>
 <p>Lo que puede gastar el jugador:</p>
 <div class="budget"><label>Arena<input id="n-sand" type="number" inputmode="numeric" min="0" step="50"></label><label>Agua<input id="n-water" type="number" inputmode="numeric" min="0" step="50"></label><label>Madera<input id="n-wood" type="number" inputmode="numeric" min="0" step="50"></label><label>Fuego<input id="n-fire" type="number" inputmode="numeric" min="0" step="50"></label><label>Vapor<input id="n-steam" type="number" inputmode="numeric" min="0" step="50"></label></div></div>
-<div data-panel="objects"><div class="items"><button class="item" id="t-pad" data-icon="pad">Colchoneta</button><button class="item" id="t-belt" data-icon="belt">Cinta</button><button class="item" id="t-fan" data-icon="fan">Ventilador</button><button class="item" id="t-catapult" data-icon="catapult">Catapulta</button><button class="item" id="t-button" data-icon="button">Botón</button><button class="item" id="t-door" data-icon="door">Puerta</button></div></div>
+<div data-panel="objects"><div class="items"><button class="item" id="t-pad" data-icon="pad">Colchoneta</button><button class="item" id="t-belt" data-icon="belt">Cinta</button><button class="item" id="t-fan" data-icon="fan">Ventilador</button><button class="item" id="t-catapult" data-icon="catapult">Catapulta</button><button class="item" id="t-cup" data-icon="cup">Cubo</button><button class="item" id="t-button" data-icon="button">Botón</button><button class="item" id="t-door" data-icon="door">Puerta</button></div></div>
 </div>
 <div class="foot"><button class="pill" id="play">Probar</button><button class="pill solid" id="publish">Publicar</button></div>
 </main>
@@ -48,7 +48,7 @@
 <div class="veil" id="s-notes" hidden><div class="sheet">
 <h2 class="caps">Notas</h2>
 <p>La habitación se supera saliendo por la derecha. La franja sombreada de la izquierda es la entrada y queda libre. Todo se guarda solo como borrador.</p>
-<p><b>Tubo, madera y colchoneta:</b> arrastra para trazarlos.<br><b>Roca y puerta:</b> arrastra de una esquina a la otra.<br><b>Cinta:</b> siempre horizontal; avanza hacia donde arrastres.<br><b>Ventilador:</b> arrastra hacia donde sopla; más largo, más alcance.<br><b>Catapulta:</b> arrastra hacia donde lanza; los puntos enseñan el vuelo. Salta con arena en el cubo y el melón en la cuchara.<br><b>Botón:</b> toca y cae hasta su apoyo; lo pulsan el melón o la arena y abre las puertas mientras siga pulsado.<br><b>Elementos:</b> se pintan con el dedo.</p>
+<p><b>Tubo, madera y colchoneta:</b> arrastra para trazarlos.<br><b>Roca y puerta:</b> arrastra de una esquina a la otra.<br><b>Cinta:</b> siempre horizontal; avanza hacia donde arrastres.<br><b>Ventilador:</b> arrastra hacia donde sopla; más largo, más alcance.<br><b>Catapulta:</b> arrastra hacia donde lanza; los puntos enseñan el vuelo. Al colocarla, toca donde quieres su cubo; con «Cubo» puedes moverlo después. Salta con arena en el cubo y el melón en la cuchara.<br><b>Botón:</b> toca y cae hasta su apoyo; lo pulsan el melón o la arena y abre las puertas mientras siga pulsado.<br><b>Elementos:</b> se pintan con el dedo.</p>
 </div></div>
 
 <div class="veil" id="s-code" hidden><div class="sheet">
@@ -75,13 +75,13 @@
 <script src="src/world/room.js?v=55822788"></script>
 <script src="src/world/sand.js?v=ae486a3c"></script>
 <script src="src/physics/melon.js?v=2780c47c"></script>
-<script src="src/render/render.js?v=59a6e4fb"></script>
+<script src="src/render/render.js?v=2cc3eaf2"></script>
 <script src="src/world/level.js?v=cca80282"></script>
 <script src="src/core/store.js?v=7c88612e"></script>
-<script src="src/game/game.js?v=6723523c"></script>
-<script src="src/ui/shell.js?v=3c8b3ada"></script>
+<script src="src/game/game.js?v=56f9dde3"></script>
+<script src="src/ui/shell.js?v=8353c3af"></script>
 <script src="src/ui/play.js?v=f04b6c41"></script>
 <script src="levels/levels.js"></script>
-<script src="src/ui/factory.js?v=aeb7170e"></script>
+<script src="src/ui/factory.js?v=b616c257"></script>
 </body>
 </html>
