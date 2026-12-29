@@ -21,8 +21,8 @@ function createSound() {
             .then(b => buffers[name].push(b)).catch(() => {}); // si falta un archivo, no suena
         }
       }
-      music = new Audio('audio/music_town.mp3'); music.loop = true;
-      const low = ctx.createGain(); low.gain.value = 0.28;
+      music = new Audio('audio/quiet_horizon.mp3'); music.loop = true;
+      const low = ctx.createGain(); low.gain.value = 0.25;
       ctx.createMediaElementSource(music).connect(low).connect(master);
     }
     if (on) { ctx.resume(); music.play().catch(() => {}); }
