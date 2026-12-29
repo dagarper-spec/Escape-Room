@@ -11,6 +11,10 @@
   let finger = null, tool = 'sand', started = false, finished = false, time = 0, lostFor = 0;
   let note = '', noteTime = 0, whole = true; // aviso de día completado; ¿se juega el día entero?
   let cam = 0; // borde izquierdo de la vista, medido desde la habitación actual
+  const SLIDE = 1.4; // segundos que tarda la cámara en pasar a la habitación siguiente
+  let from = 0, slide = 1; // de dónde salió la cámara y cuánto lleva del viaje (0..1)
+  // arranca y frena sin tirones
+  const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
   let sprites;
   const sound = createSound(), mute = $('mute');
   const showMute = () => {
@@ -59,7 +63,7 @@
     }));
   }
   function restart() {
-    time = 0; started = false; finished = false; previous = null; cam = 0; note = ''; noteTime = 0;
+    time = 0; started = false; finished = false; previous = null; cam = 0; slide = 1; note = ''; noteTime = 0;
     whole = first % PER_DAY === 0;
     enter(first);
     $('state').textContent = '';
@@ -80,7 +84,7 @@
       const best = dayDone && finishDay(day);
       if (index + 1 < rooms.length) {
         const { contacts, ...carried } = game.melon;
-        previous = game; cam -= W;
+        previous = game; from = cam - W; slide = 0; cam = from;
         if (dayDone) { // nuevo día: el reloj vuelve a cero
           note = `¡Día ${day + 1} completado en ${clock(time)}!${best ? ' Récord' : ''}`;
           noteTime = 4; time = 0; whole = true;
@@ -92,8 +96,8 @@
       }
     }
     // al cambiar de habitación la cámara se desliza hasta la nueva
-    cam *= Math.exp(-6 * CONFIG.step);
-    if (cam > -0.2) cam = 0;
+    slide = Math.min(1, slide + CONFIG.step / SLIDE);
+    cam = slide < 1 ? from * (1 - ease(slide)) : 0;
   }
 
   function draw() {
