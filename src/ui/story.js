@@ -12,6 +12,16 @@
   let note = '', noteTime = 0, whole = true; // aviso de día completado; ¿se juega el día entero?
   let cam = 0; // borde izquierdo de la vista, medido desde la habitación actual
   let sprites;
+  const sound = createSound(), mute = $('mute');
+  const showMute = () => {
+    mute.setAttribute('aria-label', sound.on ? 'Silenciar' : 'Activar sonido');
+    mute.innerHTML = icon(sound.on ? 'sound' : 'muted');
+  };
+  mute.onclick = () => { sound.toggle(); showMute(); };
+  showMute();
+  // cualquier toque (lienzo o botón) deja sonar al navegador
+  // (en táctil el permiso llega al levantar el dedo)
+  for (const type of ['pointerdown', 'pointerup']) document.addEventListener(type, e => { if (!mute.contains(e.target)) sound.unlock(); });
 
   const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
   const dayOf = i => Math.floor(i / PER_DAY);
@@ -62,6 +72,7 @@
     time += CONFIG.step;
     noteTime = Math.max(0, noteTime - CONFIG.step);
     game.step(finger && { x: finger.x + cam, y: finger.y }, tool);
+    sound.step(game);
     lostFor = game.lost ? lostFor + CONFIG.step : 0;
     if (lostFor > 0.9) retry();
     if (game.won) {

@@ -12,6 +12,7 @@ const ICONS = {
   pad: 'M3 11 Q12 19 21 11 M3 11 V19 M21 11 V19', belt: 'M5 9 H19 a3 3 0 0 1 0 6 H5 a3 3 0 0 1 0-6 M9 10.5 l2 1.5 -2 1.5 M14 10.5 l2 1.5 -2 1.5',
   fan: 'M12 12 q-2-9 4-7 q3 3-4 7 q9-2 7 4 q-3 3-7-4 q2 9-4 7 q-3-3 4-7 q-9 2-7-4 q3-3 7 4', catapult: 'M4 20 H20 M7 20 L16 9 M14 6 H21 L19 11 H16 Z',
   cup: 'M5 7 V19 H19 V7 M8 14 H16',
+  sound: 'M4 9 H8 L13 5 V19 L8 15 H4 Z M16 9 q3 3 0 6 M19 6 q5 6 0 12', muted: 'M4 9 H8 L13 5 V19 L8 15 H4 Z M16 9 L22 15 M22 9 L16 15',
   button: 'M4 18 H20 M8 18 V14 a4 3 0 0 1 8 0 V18', door: 'M6 21 V4 H18 V21 M6 8 H18 M6 12 H18 M6 16 H18',
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
