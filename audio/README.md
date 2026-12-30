@@ -6,3 +6,4 @@ Efectos copiados del juego «Ceniza y arena» (repositorio `tactics`).
 - `quiet_horizon.mp3`: música de fondo («Quiet Horizon»), aportada por el autor del juego.
 
 Para cambiar un sonido basta con sustituir el archivo o editar la lista de `src/audio/sound.js`.
+- `twilight_embers.mp3`: música de la segunda mitad de cada día («Twilight Embers», de OrientEast), aportada por el autor del juego.

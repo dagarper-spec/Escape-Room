@@ -44,7 +44,7 @@ Pixel art mejorado: melón liso y con volumen, escenario plano, luz y efectos, f
 - Solo modo historia: Días (8 habitaciones cada uno) y Fábrica por familias (Terreno, Elementos, Objetos). Los niveles sueltos están en `levels/archivo/`.
 
 ## Sonido
-- Efectos (Kenney, CC0) copiados de «Ceniza y arena» a `audio/`; música de fondo «Quiet Horizon»; se eligen en `src/audio/sound.js`. Solo en el modo historia, con botón para silenciar. Faltan agua, arena, fuego y ventilador. **(en pruebas)**
+- Efectos (Kenney, CC0) copiados de «Ceniza y arena» a `audio/`; música de fondo «Quiet Horizon» en las habitaciones 1–4 de cada día y «Twilight Embers» en las 5–8, con fundido; se eligen en `src/audio/sound.js`. Solo en el modo historia, con botón para silenciar. Faltan agua, arena, fuego y ventilador. **(en pruebas)**
 
 ## Siguiente
 1. Hecho: roca en bloques y tubo de metal. El melón vuelca al asomar por el borde de una pieza dibujada.

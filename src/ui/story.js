@@ -59,6 +59,7 @@
     }
     $('tools').dataset.tools = '';
     const inDay = i % PER_DAY, count = Math.min(PER_DAY, rooms.length - i + inDay);
+    sound.setMood(inDay >= PER_DAY / 2); // media jornada: cambia la música
     $('title').textContent = `Día ${dayOf(i) + 1} · ${MOMENTS[Math.floor(inDay / 2)]}`;
     $('dots').replaceChildren(...Array.from({ length: count }, (_, n) => {
       const dot = document.createElement('i');

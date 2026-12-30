@@ -3,7 +3,8 @@ function createSound() {
   const KEY = 'melon-sonido'; // los golpes del melón van en silencio
   const FILES = { button: ['plate', 3], open: ['door_open', 2],
     close: ['door_close', 4], shot: ['bolt', 2], spike: ['slice', 2], win: ['bell', 3] };
-  let on = true, ctx = null, master = null, music = null, game = null, was = null;
+  const SONGS = ['quiet_horizon', 'twilight_embers'], VOLUME = 0.25, FADE = 3; // día y tarde
+  let on = true, ctx = null, master = null, songs = null, mood = 0, game = null, was = null;
   const buffers = {}, last = {};
   try { on = localStorage.getItem(KEY) !== 'no'; } catch (e) {}
 
@@ -21,11 +22,29 @@ function createSound() {
             .then(b => buffers[name].push(b)).catch(() => {}); // si falta un archivo, no suena
         }
       }
-      music = new Audio('audio/quiet_horizon.mp3'); music.loop = true;
-      const low = ctx.createGain(); low.gain.value = 0.25;
-      ctx.createMediaElementSource(music).connect(low).connect(master);
+      songs = SONGS.map((file, i) => {
+        const el = new Audio(`audio/${file}.mp3`), gain = ctx.createGain();
+        el.loop = true; el.preload = i === mood ? 'auto' : 'none';
+        gain.gain.value = i === mood ? VOLUME : 0;
+        ctx.createMediaElementSource(el).connect(gain).connect(master);
+        return { el, gain };
+      });
     }
-    if (on) { ctx.resume(); music.play().catch(() => {}); }
+    if (on) { ctx.resume(); playSong(); }
+  }
+  const playSong = () => songs[mood].el.play().catch(() => {});
+  const pauseSongs = () => songs.forEach(s => s.el.pause());
+  // Cambia de canción con un fundido; la que sale se para al quedar muda.
+  function setMood(evening) {
+    const next = evening ? 1 : 0;
+    if (next === mood) return;
+    mood = next;
+    if (!songs) return; // aún no se ha tocado la pantalla: unlock ya usará esta
+    songs.forEach(({ el, gain }, i) => {
+      gain.gain.setTargetAtTime(i === mood ? VOLUME : 0, ctx.currentTime, FADE / 4);
+      if (i !== mood) setTimeout(() => { if (i !== mood) el.pause(); }, FADE * 1000);
+    });
+    if (on && !document.hidden) playSong();
   }
   function play(name, volume = 1, gap = 0.15) {
     const list = buffers[name];
@@ -58,12 +77,12 @@ function createSound() {
   function toggle() {
     on = !on;
     try { localStorage.setItem(KEY, on ? 'si' : 'no'); } catch (e) {}
-    if (on) { unlock(); if (master) master.gain.value = 1; } else if (ctx) { master.gain.value = 0; music.pause(); }
+    if (on) { unlock(); if (master) master.gain.value = 1; } else if (ctx) { master.gain.value = 0; pauseSongs(); }
     return on;
   }
   document.addEventListener('visibilitychange', () => { // en segundo plano, silencio
     if (!ctx) return;
-    if (document.hidden) { music.pause(); ctx.suspend(); } else if (on) { ctx.resume(); music.play().catch(() => {}); }
+    if (document.hidden) { pauseSongs(); ctx.suspend(); } else if (on) { ctx.resume(); playSong(); }
   });
-  return { unlock, step, toggle, get on() { return on; } };
+  return { unlock, step, toggle, setMood, get on() { return on; } };
 }
