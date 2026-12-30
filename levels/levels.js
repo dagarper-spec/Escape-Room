@@ -1,6 +1,6 @@
 // Niveles publicados. Los escribe la fábrica: un nivel por línea.
 const LEVELS = [
-{"v":1,"name":"1","melon":{"x":57.97619207259862,"y":86},"exit":{"x":75.47619945222117,"y":39.89700331699979},"strokes":[],"cells":"0.asw","tools":{"sand":300,"water":0,"wood":0,"fire":0,"steam":0},"id":"hab1rec","rocks":[],"mode":"room","spikes":[]},
+{"v":1,"name":"1","melon":{"x":57.97619207259862,"y":86},"exit":{"x":75.47619945222117,"y":39.89700331699979},"strokes":[],"cells":"0.asw","tools":{"sand":600,"water":0,"wood":0,"fire":0,"steam":0},"id":"hab1rec","rocks":[],"mode":"room","spikes":[]},
 {"v":1,"name":"2","melon":{"x":10,"y":86},"exit":{"x":75.47619945222117,"y":39.89700331699979},"strokes":[[28,92,64,80]],"cells":"0.asw","tools":{"sand":1000,"water":0,"wood":0,"fire":0,"steam":0},"id":"base3","rocks":[[64,80,68,92],[88,80,112,92]],"mode":"room","spikes":[],"doors":[],"fans":[[76,92,76,24]],"catapults":[],"buttons":[],"pads":[],"belts":[]},
 {"v":1,"name":"3","melon":{"x":20,"y":20},"exit":{"x":120,"y":82},"strokes":[[32,92,88,68]],"rocks":[[84,68,136,92]],"spikes":[],"cells":"0.asw","tools":{"sand":3000,"water":0,"wood":0,"fire":0,"steam":0},"id":"my5w1msfro7q","mode":"room"},
 {"v":1,"name":"4","melon":{"x":20,"y":20},"exit":{"x":120,"y":82},"strokes":[],"rocks":[[80,60,112,92]],"spikes":[],"cells":"0.asw","tools":{"sand":500,"water":0,"wood":0,"fire":0,"steam":0},"id":"my67mgjy1r3r","mode":"room","doors":[],"fans":[],"catapults":[[48,92,31,-156,26,49]],"buttons":[],"pads":[],"belts":[]},
