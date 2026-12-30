@@ -1,7 +1,7 @@
 // Sonido: solo escucha el estado de la partida; no toca la lógica ni la física.
 function createSound() {
-  const KEY = 'melon-sonido', HIT = 22, HARD = 70; // cambio de velocidad que suena a golpe
-  const FILES = { hit: ['hit_light', 3], hard: ['mining', 3], button: ['plate', 3], open: ['door_open', 2],
+  const KEY = 'melon-sonido'; // los golpes del melón van en silencio
+  const FILES = { button: ['plate', 3], open: ['door_open', 2],
     close: ['door_close', 4], shot: ['bolt', 2], spike: ['slice', 2], win: ['bell', 3] };
   let on = true, ctx = null, master = null, music = null, game = null, was = null;
   const buffers = {}, last = {};
@@ -37,7 +37,7 @@ function createSound() {
     source.connect(gain).connect(master); source.start();
   }
   const snapshot = g => ({
-    vx: g.melon.vx, vy: g.melon.vy, won: g.won, lost: g.lost,
+    won: g.won, lost: g.lost,
     buttons: g.room.buttons.map(b => b.down), doors: g.room.doors.map(d => d.open),
     moving: g.room.doors.map((d, i) => was ? Math.sign(d.open - was.doors[i]) || 0 : 0),
     swings: g.room.catapults.map(c => c.swing),
@@ -47,10 +47,7 @@ function createSound() {
     if (g !== game) { game = g; was = null; }
     const now = snapshot(g);
     if (was) {
-      const shot = now.swings.some((s, i) => s > was.swings[i]);
-      const jolt = Math.hypot(now.vx - was.vx, now.vy - was.vy);
-      if (shot) play('shot');
-      else if (jolt > HIT) play(jolt > HARD ? 'hard' : 'hit', Math.min(1, 0.25 + jolt / 120));
+      if (now.swings.some((s, i) => s > was.swings[i])) play('shot');
       if (now.buttons.some((d, i) => d && !was.buttons[i])) play('button', 0.8, 0.4);
       now.moving.forEach((dir, i) => { if (dir && dir !== was.moving[i]) play(dir > 0 ? 'open' : 'close', 0.7, 0.5); });
       if (now.won && !was.won) play('win', 0.8);
