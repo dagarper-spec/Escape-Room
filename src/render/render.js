@@ -269,6 +269,15 @@ function drawCells(ctx, sand, t, quiet) {
             const shine = Math.sin(x * 0.35 + t * 1.8) * Math.sin(y * 0.9 - t) > 0.93 && depth < 10 ? 28 : 0;
             put(o, 104 - 34 * k + shine, 184 - 56 * k + shine, 210 - 36 * k + shine, 200 + 30 * k);
           }
+        } else if (v === 9) { // aceite: ámbar, con la línea de arriba dorada
+          if (above !== 9 && above !== 10 && !qy && y) put(o, 255, 226, 140, 240);
+          else {
+            const shine = Math.sin(x * 0.28 - t * 1.2) * Math.sin(y * 0.8 + t) > 0.9 ? 24 : 0;
+            put(o, 190 + shine, 142 + shine, 46, 232);
+          }
+        } else if (v === 10) { // aceite ardiendo: ámbar oscuro bajo lenguas de fuego
+          const hot = GRAIN[(i * 4 + q) & 1023] + GRAIN[(x * 7 + (y >> 1) * 53 + (t * 10 | 0) * 31) & 1023];
+          if (hot > 1.2) put(o, 255, 196, 66, 255); else if (hot > 0.6) put(o, 234, 98, 30, 255); else put(o, 122, 70, 30, 240);
         } else if (v === 5) { // madera: dos tonos en tablas
           let n = (y % 3 === 2 && qy) ? -22 : 0;
           if (above !== 5 && !qy) n += 40;
@@ -286,7 +295,7 @@ function drawCells(ctx, sand, t, quiet) {
           put(o, 214, 220, 236, n > 0.3 ? 70 + n * 90 : 30);
         }
       }
-      if (v === 6 || v === 7) {
+      if (v === 6 || v === 7 || v === 10) {
         fire = true;
         const g = ((y >> 1) * (W / 2) + (x >> 1)) * 4;
         glow[g] = 255; glow[g + 1] = 120; glow[g + 2] = 30; glow[g + 3] = Math.min(255, glow[g + 3] + 90);

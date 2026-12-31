@@ -20,6 +20,7 @@ Cada celda es un material con reglas cortas. Se calcula de abajo arriba.
 | Arena | Cae si abajo está libre; si no, prueba las dos diagonales. Forma montículos. |
 | Agua | Cae; si no puede, se desplaza a los lados hasta nivelarse. Se hunde bajo el aceite. |
 | Madera | No cae. Sujeta melón, arena y agua hasta que arde. |
+| Aceite | Corre como el agua y flota sobre ella; la arena se hunde en él. Arde y hace de mecha, y el agua no lo apaga. El melón flota en él; no resbala. **(en pruebas)** |
 | Fuego | Elige un vecino al azar y prende la madera. El agua lo apaga y se vuelve vapor. El melón no se quema. |
 | Vapor | Como el agua, pero hacia arriba. Atraviesa el agua, levanta el melón si se junta debajo y al rato se condensa. |
 

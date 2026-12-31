@@ -1,6 +1,6 @@
 // Lo común a la fábrica y a los niveles: lienzo, dedo, bucle y partida.
-const TOOL_NAMES = { sand: 'Arena', water: 'Agua', wood: 'Madera', fire: 'Fuego', steam: 'Vapor' };
-const TOOL_COLORS = { sand: '#eec27d', water: '#6fb7d6', wood: '#a9744f', fire: '#e27d68', steam: '#c9cfe0' };
+const TOOL_NAMES = { sand: 'Arena', water: 'Agua', wood: 'Madera', fire: 'Fuego', steam: 'Vapor', oil: 'Aceite' };
+const TOOL_COLORS = { sand: '#eec27d', water: '#6fb7d6', wood: '#a9744f', fire: '#e27d68', steam: '#c9cfe0', oil: '#c99a35' };
 
 // width: ancho visible en unidades del juego (la historia ve algo más que una habitación).
 function fingerOn(canvas, on, width = CONFIG.width) {

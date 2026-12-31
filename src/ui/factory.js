@@ -5,7 +5,7 @@
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16, CATA_GAIN = 2.6, CATA_MIN = 60, CATA_MAX = 180, FAN_MIN = 24, FAN_MAX = 88;
-  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'cup', 'button', 'door', 'wood', 'sand', 'water', 'fire', 'melon', 'erase'];
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'cup', 'button', 'door', 'wood', 'sand', 'water', 'oil', 'fire', 'melon', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -47,8 +47,8 @@
       for (let x = Math.max(value === 'erase' ? 0 : minX(), Math.floor(p.x - r)); x <= Math.min(CONFIG.width - CONFIG.wall - 1, p.x + r); x++) {
         if (Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > r) continue;
         const i = y * CONFIG.width + x;
-        if (value === 'fire') cells[i] = cells[i] === 5 || cells[i] === 6 ? 6 : 7; // sobre madera, la enciende
-        else cells[i] = value === 'sand' ? 1 + (Math.random() * 3 | 0) : { wood: 5, water: 4, erase: 0 }[value];
+        if (value === 'fire') cells[i] = cells[i] === 5 || cells[i] === 6 ? 6 : cells[i] >= 9 ? 10 : 7; // sobre madera o aceite, lo enciende
+        else cells[i] = value === 'sand' ? 1 + (Math.random() * 3 | 0) : { wood: 5, water: 4, oil: 9, erase: 0 }[value];
       }
     }
   }

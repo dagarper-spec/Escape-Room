@@ -2,9 +2,12 @@
 // Arena: abajo y, si no, en diagonal. Agua: igual y, si no puede, a los lados hasta nivelarse.
 // Madera: no cae y sujeta lo que tenga encima. Fuego: sube, dura poco y prende la madera.
 // Vapor: como el agua pero hacia arriba; al rato se condensa en una gota o desaparece.
-const WATER = 4, WOOD = 5, BURNING = 6, FIRE = 7, STEAM = 8; // 1..3 son tonos de arena
+// Aceite: corre como el agua y flota sobre ella; arde, y el agua no lo apaga.
+const WATER = 4, WOOD = 5, BURNING = 6, FIRE = 7, STEAM = 8, OIL = 9, OILFIRE = 10; // 1..3 son tonos de arena
 const isWood = c => c === WOOD || c === BURNING;
 const isSand = c => c > 0 && c < WATER;
+const isOil = c => c === OIL || c === OILFIRE;
+const isLiquid = c => c === WATER || isOil(c);
 // Memoria reservada una sola vez: no se crean granos como objetos.
 function createSand(cfg) {
   const W = cfg.width, H = cfg.height, N = W * H;
@@ -52,7 +55,8 @@ function createSand(cfg) {
   const flow = new Int8Array(N); // hacia dónde venía corriendo cada gota
 
   function move(from, to, kind = 1) {
-    cells[to] = cells[from]; cells[from] = 0;
+    if (cells[to] === FIRE && cells[from] === OIL) igniteOil(from); // una llama lo prende al tocarlo
+    cells[to] = cells[from]; cells[from] = 0; life[to] = life[from];
     moving[to] = kind; moving[from] = 0; anchored[from] = 0; anchored[to] = 0; done[to] = 1;
   }
 
@@ -68,7 +72,9 @@ function createSand(cfg) {
       for (let n = 0; n < W; n++) {
         const x = leftFirst ? n : W - 1 - n, i = y * W + x;
         if (!cells[i] || done[i]) continue;
-        if (cells[i] === WATER) { stepWater(i, x, y, hit); continue; }
+        if (cells[i] === WATER) { stepLiquid(i, x, y, hit); continue; }
+        if (cells[i] === OIL) { stepLiquid(i, x, y, hit); continue; }
+        if (cells[i] === OILFIRE) { if (stepOilFire(i, y)) stepLiquid(i, x, y, hit); continue; }
         if (cells[i] === WOOD) { anchored[i] = 1; continue; }
         if (cells[i] === BURNING) { stepBurning(i, y); continue; }
         if (cells[i] === FIRE) { stepFlame(i, y); continue; }
@@ -78,7 +84,7 @@ function createSand(cfg) {
         for (let t = 0; t < 3 && !moved; t++) {
           const dx = t === 0 ? 0 : t === 1 ? side : -side;
           const to = i + W + dx;
-          const sinks = cells[to] === WATER; // la arena pesa más que el agua
+          const sinks = isLiquid(cells[to]); // la arena pesa más que el agua y el aceite
           if (!free(to) && !sinks) continue;
           if (sinks && Math.random() < 0.5) continue; // y se hunde despacio
           const d = distance(x + dx + 0.5, y + 1.5);
@@ -155,6 +161,7 @@ function createSand(cfg) {
     if (!--life[i]) { cells[i] = 0; anchored[i] = 0; return; }
     const to = neighbour(i);
     if (cells[to] === WOOD && Math.random() < 0.12 && wet(to) < 0) ignite(to);
+    if (cells[to] === OIL && Math.random() < 0.5) igniteOil(to);
     if (y > 0 && !cells[i - W] && !solid[i - W] && Math.random() < 0.08) flame(i - W);
   }
 
@@ -164,32 +171,50 @@ function createSand(cfg) {
     if (cells[to] === WATER) { boil(to); cells[i] = 0; return; }
     if (!--life[i]) { cells[i] = 0; return; }
     if (cells[to] === WOOD && Math.random() < 0.25 && wet(to) < 0) ignite(to);
+    if (cells[to] === OIL && Math.random() < 0.5) igniteOil(to);
     const up = i - W + (Math.random() * 3 | 0) - 1;
     if (y > 0 && Math.random() < 0.3 && !cells[up] && !solid[up]) {
       cells[up] = FIRE; cells[i] = 0; life[up] = life[i]; done[up] = 1;
     }
   }
 
+  function igniteOil(i) { cells[i] = OILFIRE; life[i] = 220 + (Math.random() * 180 | 0); done[i] = 1; }
+
+  // Aceite en llamas: contagia, prende madera seca y se gasta. Devuelve si sigue ahí.
+  function stepOilFire(i, y) {
+    if (!--life[i]) { cells[i] = 0; moving[i] = 0; return false; }
+    for (let n = 0; n < 2; n++) {
+      const to = neighbour(i);
+      if (cells[to] === OIL && Math.random() < 0.3) igniteOil(to);
+      else if (cells[to] === WOOD && Math.random() < 0.12 && wet(to) < 0) ignite(to);
+    }
+    if (y > 0 && !cells[i - W] && !solid[i - W] && Math.random() < 0.05) flame(i - W);
+    return true;
+  }
+
+  // Intercambia dos celdas: lo más pesado baja (la vida del fuego viaja con él).
   function swap(from, to) {
-    const grain = cells[from];
-    cells[from] = WATER; cells[to] = grain;
+    const grain = cells[from], left = life[from];
+    cells[from] = cells[to]; life[from] = life[to]; cells[to] = grain; life[to] = left;
     moving[to] = 1; moving[from] = 0; anchored[from] = 0; anchored[to] = 0; done[to] = done[from] = 1;
   }
 
-  // Gota: cae (abajo o en diagonal) y, si no puede, corre hasta 3 celdas de lado.
-  function stepWater(i, x, y, hit) {
+  // Gota de agua o aceite: cae (abajo o en diagonal) y, si no puede, corre hasta 3 celdas de lado.
+  function stepLiquid(i, x, y, hit) {
     anchored[i] = 0;
     const side = flow[i] || (Math.random() < 0.5 ? 1 : -1);
     for (let t = 0; t < 3; t++) {
       const dx = t === 0 ? 0 : t === 1 ? side : -side, to = i + W + dx;
-      if (!free(to)) continue;
+      const sinks = cells[i] === WATER && isOil(cells[to]); // el aceite flota: el agua lo atraviesa
+      if (!free(to) && !(sinks && Math.random() < 0.6)) continue;
       const d = distance(x + dx + 0.5, y + 1.5);
       // bajo la superficie el agua puede quedar "detrás" del melón: así no la bombea
       if (d < body.r && y + 1 < surface - 1 && distance(x + 0.5, y + 0.5) >= body.r) {
         if (moving[i] === 2 && d > 0.01) { hit((body.px - x - 0.5) / d, (body.py - y - 0.5) / d, true); moving[i] = 0; }
         continue;
       }
-      move(i, to, 2); flow[to] = side;
+      if (sinks) swap(i, to); else move(i, to, 2);
+      flow[to] = side;
       return;
     }
     for (let t = 0; t < 2; t++) {
@@ -223,7 +248,7 @@ function createSand(cfg) {
           const i = y * W + x;
           if (cells[i] === STEAM || ((isWood(cells[i]) || solid[i]) && y < m.y)) continue; // bajo una tapa sigue habiendo agua
           if (solid[i] || isSand(cells[i]) || isWood(cells[i])) break;
-          if (cells[i] === WATER && !free(i + W)) { // una gota suelta en el aire no cuenta
+          if (isLiquid(cells[i]) && !free(i + W)) { // una gota suelta en el aire no cuenta
             sum += y; found++;
             if (side < 0) left++; else right++;
             break;
@@ -347,7 +372,7 @@ function createSand(cfg) {
     return n;
   }
 
-  const DENSITY = { sand: 0.12, water: 0.25, wood: 1, fire: 0.08, steam: 0.12 };
+  const DENSITY = { sand: 0.12, water: 0.25, wood: 1, fire: 0.08, steam: 0.12, oil: 0.25 };
   // Coloca de golpe el material dibujado en un nivel.
   function load(data) {
     for (let i = 0; i < N; i++) {
@@ -356,6 +381,7 @@ function createSand(cfg) {
       if (c === BURNING) ignite(i);
       if (c === FIRE) flame(i);
       if (c === STEAM) boil(i);
+      if (c === OILFIRE) igniteOil(i);
     }
   }
 
@@ -369,6 +395,7 @@ function createSand(cfg) {
         if (x < 0 || x >= W || y < 0 || y >= H || Math.hypot(x + 0.5 - px, y + 0.5 - py) > radius) continue;
         const i = y * W + x;
         if (type === 'fire' && cells[i] === WOOD) { if (Math.random() < 0.05) { ignite(i); used++; } continue; }
+        if (type === 'fire' && cells[i] === OIL) { if (Math.random() < 0.1) { igniteOil(i); used++; } continue; }
         if (type === 'fire' && cells[i] === WATER) { if (Math.random() < 0.03) { boil(i); used++; } continue; } // hervir
         if (!free(i) || Math.random() > DENSITY[type]) continue;
         // el vapor es un chorro: también entra por debajo del melón
@@ -378,7 +405,7 @@ function createSand(cfg) {
         flow[i] = 0;
                 used++;
         if (type === 'wood') { cells[i] = WOOD; anchored[i] = 1; moving[i] = 0; continue; }
-        cells[i] = type === 'water' ? WATER : 1 + (Math.random() * 3 | 0); moving[i] = 1; anchored[i] = 0;
+        cells[i] = type === 'water' ? WATER : type === 'oil' ? OIL : 1 + (Math.random() * 3 | 0); moving[i] = 1; anchored[i] = 0;
       }
     }
     return used;

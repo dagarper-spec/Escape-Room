@@ -18,7 +18,7 @@ function emptyLevel() {
     buttons: [],                 // botones: [x, y] (centro, sobre su apoyo)
     doors: [],                   // puertas: [x0, y0, x1, y1]; cualquier botón las abre
     cells: '',                   // materiales comprimidos
-    tools: { sand: 300, water: 0, wood: 0, fire: 0, steam: 0 }, // lo que puede gastar el jugador
+    tools: { sand: 300, water: 0, wood: 0, fire: 0, steam: 0, oil: 0 }, // lo que puede gastar el jugador
   };
 }
 
