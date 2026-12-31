@@ -37,6 +37,7 @@ function buildLevelRoom(level, cfg) {
   });
   room.catapults = (level.catapults || []).map(makeCatapult);
   const cataParts = room.catapults.flatMap(c => c.parts);
+  room.pour = level.pour || [];
   room.torches = (level.torches || []).map(([x, y]) => [x, y, false]); // el tercero: apagada
   room.buttons = (level.buttons || []).map(([x, y]) => ({ x, y, down: false, plate: line([x - 4, y, x + 4, y]) }));
   room.doors = (level.doors || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, open: 0 }));
@@ -163,7 +164,7 @@ function createGame(level, base, carried) {
     step(finger, tool) {
       if (game.won || game.lost) return;
       if (finger && budget[tool] > 0) {
-        budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool], level.rate?.[tool] ?? 1);
+        budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool], level.rate?.[tool] ?? 1, level.pour);
       }
       if (room.buttons.length) stepDoors(room, sand, melon, cfg.step);
       stepFans(room, sand, melon, cfg);

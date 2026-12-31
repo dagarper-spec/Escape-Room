@@ -520,6 +520,18 @@ function drawShadow(ctx, melon) {
 
 // view (solo en la historia): el fondo y la posición ya vienen puestos;
 // view.still = habitación vecina, sin melón ni partículas.
+// Zona de vertido: recuadro punteado; fuera de él no cae nada.
+function drawPour(ctx, zones) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 0.6;
+  ctx.setLineDash([2.4, 2]);
+  for (const [x0, y0, x1, y1] of zones) {
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  ctx.restore();
+}
+
 // Antorcha: mango, cazoleta y una llama que respira.
 function drawTorches(ctx, torches) {
   const t = performance.now() / 1000;
@@ -563,6 +575,7 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   drawPads(ctx, room.pads);
   drawDoors(ctx, room.doors);
   drawButtons(ctx, room.buttons);
+  drawPour(ctx, room.pour || []);
   drawTorches(ctx, room.torches || []);
   if (room.exit) drawExit(ctx, room.exit);
   const t = performance.now() / 1000;

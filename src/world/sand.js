@@ -410,7 +410,7 @@ function createSand(cfg) {
   }
 
   // Pinta con el dedo; como mucho "max" celdas. Devuelve cuántas ha gastado.
-  function paint(px, py, radius, m, half, type = 'sand', max = Infinity, rate = 1) {
+  function paint(px, py, radius, m, half, type = 'sand', max = Infinity, rate = 1, zones = null) {
     place(m, half);
     let used = 0;
     for (let y = Math.floor(py - radius); y <= py + radius; y++) {
@@ -422,6 +422,7 @@ function createSand(cfg) {
         if (type === 'fire' && cells[i] === OIL) { if (Math.random() < 0.1) { igniteOil(i); used++; } continue; }
         if (type === 'fire' && cells[i] === WATER) { if (Math.random() < 0.03) { boil(i); used++; } continue; } // hervir
         if (!free(i) || Math.random() > DENSITY[type] * rate) continue;
+        if (zones && !zones.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1)) continue;
         // el vapor es un chorro: también entra por debajo del melón
         if (type === 'steam') { if (y + 0.5 > m.y || distance(x + 0.5, y + 0.5) >= body.r) { boil(i); used++; } continue; }
         if (type === 'fire') { flame(i); used++; continue; }

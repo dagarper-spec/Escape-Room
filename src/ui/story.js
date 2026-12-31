@@ -77,7 +77,7 @@
     $('state').textContent = '';
   }
   // Reintentar: como se entró, con los materiales repuestos. El reloj sigue.
-  const retry = () => { if (game && !finished) enter(index, game.entry); };
+  const retry = () => { if (game) { finished = false; enter(index, game.entry); } };
 
   function update() {
     if (!game || !started || finished) return;
