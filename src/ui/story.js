@@ -85,7 +85,7 @@
     noteTime = Math.max(0, noteTime - CONFIG.step);
     const touch = finger && { x: finger.x + cam + lean, y: finger.y };
     // tocar lejos de la tolva no vierte nada: se avisa
-    if (touch && game.room.pour.length && !game.room.pour.some(([x0, y0, x1, y1]) => touch.x >= x0 - 2 && touch.x < x1 + 2 && touch.y >= y0 - 2 && touch.y < y1 + 2)) {
+    if (touch && tool !== 'wood' && game.room.pour.length && !game.room.pour.some(([x0, y0, x1, y1]) => touch.x >= x0 - 2 && touch.x < x1 + 2 && touch.y >= y0 - 2 && touch.y < y1 + 2)) {
       note = 'Aquí solo cae desde la tolva'; noteTime = 1.5;
     }
     game.step(touch, tool);

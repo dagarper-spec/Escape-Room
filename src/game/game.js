@@ -164,7 +164,7 @@ function createGame(level, base, carried) {
     step(finger, tool) {
       if (game.won || game.lost) return;
       if (finger && budget[tool] > 0) {
-        budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool], level.rate?.[tool] ?? 1, level.pour);
+        budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool], level.rate?.[tool] ?? 1, tool === 'wood' ? null : level.pour); // la madera se dibuja, no cae de la tolva
       }
       if (room.buttons.length) stepDoors(room, sand, melon, cfg.step);
       stepFans(room, sand, melon, cfg);
