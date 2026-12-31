@@ -37,7 +37,7 @@ function buildLevelRoom(level, cfg) {
   });
   room.catapults = (level.catapults || []).map(makeCatapult);
   const cataParts = room.catapults.flatMap(c => c.parts);
-  room.torches = level.torches || [];
+  room.torches = (level.torches || []).map(([x, y]) => [x, y, false]); // el tercero: apagada
   room.buttons = (level.buttons || []).map(([x, y]) => ({ x, y, down: false, plate: line([x - 4, y, x + 4, y]) }));
   room.doors = (level.doors || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, open: 0 }));
   room.segments.push(...room.strokes, ...room.pads, ...room.belts, ...room.fans.map(f => f.body), ...cataParts, ...room.rocks, ...room.doors);
@@ -163,13 +163,13 @@ function createGame(level, base, carried) {
     step(finger, tool) {
       if (game.won || game.lost) return;
       if (finger && budget[tool] > 0) {
-        budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool]);
+        budget[tool] -= sand.paint(finger.x, finger.y, cfg.brush, melon, halfLength(melon), tool, budget[tool], level.rate?.[tool] ?? 1);
       }
       if (room.buttons.length) stepDoors(room, sand, melon, cfg.step);
       stepFans(room, sand, melon, cfg);
       stepCatapults(room, sand, melon, cfg.step);
       for (const p of room.pads) p.squash = Math.max(0, p.squash - 5 * cfg.step);
-      for (const [x, y] of room.torches) sand.torch(x, y);
+      for (const t of room.torches) if (!t[2]) t[2] = !sand.torch(t[0], t[1]);
       sand.step(melon, halfLength(melon), hit);
       for (const b of room.belts) {
         for (b.acc += Math.abs(b.u) * cfg.step; b.acc >= 1; b.acc--) sand.carry(b, melon, halfLength(melon));

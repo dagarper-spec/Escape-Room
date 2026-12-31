@@ -37,3 +37,10 @@ for (const oil of [true, false]) {
   assert(oil ? where(g, 5).n < 33 : where(g, 5).n === 66, `antorcha (aceite ${oil}): ${where(g, 5).n} tablas`);
 }
 console.log('antorcha: solo prende el muro si el aceite la une a él\nOK');
+// antorcha bajo el agua: se apaga; con un chorrito lejos, no
+for (const deep of [true, false]) {
+  g = game(deep ? [[62, 80, 98, 92, 4]] : [[62, 90, 98, 92, 4]], { torches: [[80, 86]] });
+  run(g, 2);
+  assert.strictEqual(g.room.torches[0][2], deep, `antorcha cubierta ${deep}`);
+}
+console.log('antorcha: el agua la apaga\nOK');

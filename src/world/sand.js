@@ -238,8 +238,14 @@ function createSand(cfg) {
     moving[i] = 0; flow[i] = 0;
   }
 
-  // Antorcha fija: prende el aceite y la madera seca que toque, y nunca se apaga.
+  // Antorcha fija: prende el aceite y la madera seca que toque. Si el agua cubre la
+  // llama se apaga (devuelve false) y ya no vuelve hasta reintentar.
   function torch(x, y) {
+    let drops = 0;
+    for (let cy = Math.floor(y) - 3; cy < Math.floor(y); cy++) for (let cx = Math.floor(x) - 2; cx <= Math.floor(x) + 2; cx++) {
+      if (cells[cy * W + cx] === WATER) drops++;
+    }
+    if (drops >= 5) return false;
     for (let cy = Math.floor(y - 2.5); cy <= y + 2; cy++) for (let cx = Math.floor(x - 2.5); cx <= x + 2; cx++) {
       if (cx < 0 || cx >= W || cy < 0 || cy >= H || Math.hypot(cx + 0.5 - x, cy + 0.5 - y) > 2.6) continue;
       const i = cy * W + cx;
@@ -247,6 +253,7 @@ function createSand(cfg) {
       else if (cells[i] === WOOD && Math.random() < 0.02 && wet(i) < 0) ignite(i);
       else if (!cells[i] && !solid[i] && cy + 0.5 < y && Math.random() < 0.03) flame(i);
     }
+    return true;
   }
 
   // Cuánto del melón está bajo el agua (0 a 1), mirando la superficie a sus lados.
@@ -403,7 +410,7 @@ function createSand(cfg) {
   }
 
   // Pinta con el dedo; como mucho "max" celdas. Devuelve cuántas ha gastado.
-  function paint(px, py, radius, m, half, type = 'sand', max = Infinity) {
+  function paint(px, py, radius, m, half, type = 'sand', max = Infinity, rate = 1) {
     place(m, half);
     let used = 0;
     for (let y = Math.floor(py - radius); y <= py + radius; y++) {
@@ -414,7 +421,7 @@ function createSand(cfg) {
         if (type === 'fire' && cells[i] === WOOD) { if (Math.random() < 0.05) { ignite(i); used++; } continue; }
         if (type === 'fire' && cells[i] === OIL) { if (Math.random() < 0.1) { igniteOil(i); used++; } continue; }
         if (type === 'fire' && cells[i] === WATER) { if (Math.random() < 0.03) { boil(i); used++; } continue; } // hervir
-        if (!free(i) || Math.random() > DENSITY[type]) continue;
+        if (!free(i) || Math.random() > DENSITY[type] * rate) continue;
         // el vapor es un chorro: también entra por debajo del melón
         if (type === 'steam') { if (y + 0.5 > m.y || distance(x + 0.5, y + 0.5) >= body.r) { boil(i); used++; } continue; }
         if (type === 'fire') { flame(i); used++; continue; }

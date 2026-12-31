@@ -17,6 +17,7 @@ function emptyLevel() {
     catapults: [],               // catapultas: [x, y, vx, vy]; (x, y) apoyo de la cuchara, (vx, vy) disparo
     buttons: [],                 // botones: [x, y] (centro, sobre su apoyo)
     doors: [],                   // puertas: [x0, y0, x1, y1]; cualquier botón las abre
+    rate: {},                    // ritmo de vertido por material (1 = normal)
     torches: [],                 // antorchas fijas: [x, y] (la llama)
     cells: '',                   // materiales comprimidos
     tools: { sand: 300, water: 0, wood: 0, fire: 0, steam: 0, oil: 0 }, // lo que puede gastar el jugador

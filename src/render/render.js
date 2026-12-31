@@ -523,9 +523,15 @@ function drawShadow(ctx, melon) {
 // Antorcha: mango, cazoleta y una llama que respira.
 function drawTorches(ctx, torches) {
   const t = performance.now() / 1000;
-  for (const [x, y] of torches) {
+  for (const [x, y, out] of torches) {
     ctx.fillStyle = '#4a3550'; ctx.fillRect(x - 0.6, y + 1.5, 1.2, 5);
     ctx.fillStyle = '#8a6a5c'; ctx.fillRect(x - 2, y + 0.8, 4, 1.4);
+    if (out) { // apagada: solo un hilo de humo
+      ctx.strokeStyle = 'rgba(90,80,100,.45)'; ctx.lineWidth = 0.7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 2 + Math.sin(t * 2) * 1.5, y - 3, x + Math.sin(t * 1.3), y - 7); ctx.stroke();
+      continue;
+    }
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = 'rgba(255,140,40,.18)';
