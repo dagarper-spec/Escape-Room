@@ -11,10 +11,13 @@
   let finger = null, tool = 'sand', started = false, finished = false, time = 0, lostFor = 0;
   let note = '', noteTime = 0, whole = true; // aviso de día completado; ¿se juega el día entero?
   let cam = 0; // borde izquierdo de la vista, medido desde la habitación actual
-  const SLIDE = 1.4; // segundos que tarda la cámara en pasar a la habitación siguiente
+  const SLIDE = 1.8; // segundos que tarda la cámara en pasar a la habitación siguiente
+  const PEEK = 12, NEAR = 100; // se asoma a la siguiente cuando el melón llega a la salida
+  let peek = 0, push = 0; // cuánto se ha asomado y con qué velocidad arranca el viaje
   let from = 0, slide = 1; // de dónde salió la cámara y cuánto lleva del viaje (0..1)
   // arranca y frena sin tirones
-  const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
+  // Curva de Hermite: sale de "from" con velocidad "push" y llega a 0 frenando.
+  const travel = t => from * (1 + t * t * (2 * t - 3)) + push * t * (1 - t) * (1 - t);
   // La cámara se ladea un poco hacia el lado donde está el melón. Es tan poco que
   // no esconde nada, y se queda quieta mientras hay un dedo en la pantalla.
   const LEAN = 2; // unidades como mucho (la habitación mide 140)
@@ -68,7 +71,7 @@
     }));
   }
   function restart() {
-    time = 0; started = false; finished = false; previous = null; cam = 0; slide = 1; lean = 0; note = ''; noteTime = 0;
+    time = 0; started = false; finished = false; previous = null; cam = 0; slide = 1; lean = 0; peek = 0; note = ''; noteTime = 0;
     whole = first % PER_DAY === 0;
     enter(first);
     $('state').textContent = '';
@@ -89,7 +92,9 @@
       const best = dayDone && finishDay(day);
       if (index + 1 < rooms.length) {
         const { contacts, ...carried } = game.melon;
-        previous = game; from = cam - W; slide = 0; cam = from;
+        previous = game; from = cam - W; slide = 0; cam = from; peek = 0;
+        // la cámara sale a la velocidad del melón, así no lo pierde
+        push = Math.min(Math.max(carried.vx, 20) * SLIDE, -3 * from);
         if (dayDone) { // nuevo día: el reloj vuelve a cero
           note = `¡Día ${day + 1} completado en ${clock(time)}!${best ? ' Récord' : ''}`;
           noteTime = 4; time = 0; whole = true;
@@ -102,7 +107,12 @@
     }
     // al cambiar de habitación la cámara se desliza hasta la nueva
     slide = Math.min(1, slide + CONFIG.step / SLIDE);
-    cam = slide < 1 ? from * (1 - ease(slide)) : 0;
+    if (!finger) { // con el dedo puesto la vista no se mueve
+      const close = Math.max(0, Math.min(1, (game.melon.x - NEAR) / (W - NEAR)));
+      const target = slide >= 1 && index + 1 < rooms.length ? PEEK * close * close * (3 - 2 * close) : 0;
+      peek += (target - peek) * (1 - Math.exp(-3 * CONFIG.step));
+    }
+    cam = slide < 1 ? travel(slide) : peek;
     if (!finger) {
       const side = Math.max(-1, Math.min(1, game.melon.x / W * 2 - 1));
       lean += (side * LEAN - lean) * (1 - Math.exp(-2 * CONFIG.step));
@@ -118,8 +128,10 @@
     const walk = index * W + game.melon.x;
     // mientras la cámara se desliza, el cielo pasa poco a poco de una hora a la siguiente
     if (cam < 0 && previous) {
-      drawBackdrop(ctx, game.cfg, walk, (index - 1) % PER_DAY);
-      drawBackdrop(ctx, game.cfg, walk, hour, 1 + cam / W);
+      const before = (index - 1) % PER_DAY, mix = Math.max(0, Math.min(1, 1 + cam / W));
+      const sun = sunBetween(before, hour, mix); // un solo sol, que viaja
+      drawBackdrop(ctx, game.cfg, walk, before, 1, sun);
+      drawBackdrop(ctx, game.cfg, walk, hour, mix, sun);
     } else drawBackdrop(ctx, game.cfg, walk, hour);
     const view = { ...game.cfg, wall: 0 };
     const room = (g, offset, state) => {

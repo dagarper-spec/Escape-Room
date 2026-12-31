@@ -114,10 +114,17 @@ function paintSky(g, wide, pal) {
   if (pal.stars) {
     for (let i = 0; i < 34; i++) disc(g, noise(i * 7) * wide, noise(i * 13 + 1) * 56, 0.25 + noise(i * 3) * 0.25, 'rgba(255,255,255,.65)');
   }
-  const [x, y, r] = pal.sun;
-  g.save(); g.globalAlpha = 0.22; disc(g, x, y, r * 1.45, pal.disc); g.restore();
-  disc(g, x, y, r, pal.disc);
 }
+
+// El sol va aparte del cielo guardado para poder moverlo de una hora a otra.
+function drawSun(g, color, [x, y, r], alpha) {
+  g.save();
+  g.globalAlpha = alpha * 0.22; disc(g, x, y, r * 1.45, color);
+  g.globalAlpha = alpha; disc(g, x, y, r, color);
+  g.restore();
+}
+// Dónde está el sol entre dos horas (mix de 0 a 1).
+const sunBetween = (a, b, mix) => DAY[a].sun.map((v, i) => v + (DAY[b].sun[i] - v) * mix);
 
 // Nubes: barras redondeadas que cruzan el cielo despacio, cada una a su paso.
 function drawClouds(ctx, color, wide) {
@@ -149,7 +156,7 @@ function paintHills(g, cfg, pal, part) {
 // "hour" es la habitación dentro del día (0-7) o null fuera de la historia.
 const PARALLAX = { far: 0.05, trees: 0.16 };
 const hours = new Map();
-function drawBackdrop(ctx, cfg, walk, hour = null, alpha = 1) {
+function drawBackdrop(ctx, cfg, walk, hour = null, alpha = 1, sun = null) {
   const { width: W, height: H, floor: F } = cfg;
   const pal = hour === null ? DAWN : DAY[hour];
   let layers = hours.get(hour);
@@ -170,6 +177,7 @@ function drawBackdrop(ctx, cfg, walk, hour = null, alpha = 1) {
   ctx.imageSmoothingEnabled = true;
   ctx.globalAlpha = alpha;
   ctx.drawImage(sky, 0, 0, W, H);
+  drawSun(ctx, pal.disc, sun || pal.sun, alpha);
   drawClouds(ctx, pal.cloud, W);
   // las capas que se mueven se repiten en espejo para que no se note la unión
   for (const [image, speed] of [[far, PARALLAX.far], [trees, PARALLAX.trees]]) {
