@@ -520,16 +520,31 @@ function drawShadow(ctx, melon) {
 
 // view (solo en la historia): el fondo y la posición ya vienen puestos;
 // view.still = habitación vecina, sin melón ni partículas.
-// Zona de vertido: recuadro punteado; fuera de él no cae nada.
+// Tolva: de ella cae lo que se vierte. Un haz de luz marca hasta dónde llega el dedo.
 function drawPour(ctx, zones) {
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 0.6;
-  ctx.setLineDash([2.4, 2]);
+  const t = performance.now() / 1000;
   for (const [x0, y0, x1, y1] of zones) {
-    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    const mid = (x0 + x1) / 2, mouth = y0 + 7;
+    ctx.save();
+    const beam = ctx.createLinearGradient(0, mouth, 0, y1);
+    beam.addColorStop(0, 'rgba(255,248,220,.34)'); beam.addColorStop(1, 'rgba(255,248,220,0)');
+    ctx.fillStyle = beam; ctx.fillRect(x0, mouth, x1 - x0, y1 - mouth);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    // flechas que bajan despacio
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.9;
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 0.45 + i / 3) % 1, y = mouth + 3 + k * (y1 - mouth - 10);
+      ctx.globalAlpha = 0.7 * Math.sin(k * Math.PI);
+      ctx.beginPath(); ctx.moveTo(mid - 2.5, y); ctx.lineTo(mid, y + 2); ctx.lineTo(mid + 2.5, y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#55527a'; // barras de las que cuelga
+    ctx.fillRect(x0 + 4, 0, 1, y0 + 1); ctx.fillRect(x1 - 5, 0, 1, y0 + 1);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1 - 5, mouth); ctx.lineTo(x0 + 5, mouth); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c9c4e0'; ctx.fillRect(x0 - 0.5, y0 - 0.8, x1 - x0 + 1, 1.6);
+    ctx.fillStyle = '#3d3a5c'; ctx.fillRect(x0 + 5, mouth - 0.4, x1 - x0 - 10, 1.4);
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 // Antorcha: mango, cazoleta y una llama que respira.
