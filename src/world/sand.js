@@ -154,11 +154,17 @@ function createSand(cfg) {
     return -1;
   }
 
+  const AROUND = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+  // Al consumirse un trozo, las astillas que se quedan sueltas se deshacen.
+  function crumble(i) {
+    for (const d of AROUND) if (cells[i + d] === WOOD && !AROUND.some(e => isWood(cells[i + d + e]))) cells[i + d] = anchored[i + d] = 0;
+  }
+
   // Madera en llamas: el agua la apaga; si no, contagia a un vecino y se consume.
   function stepBurning(i, y) {
     const water = wet(i);
     if (water >= 0) { cells[i] = WOOD; if (Math.random() < 0.6) boil(water); return; }
-    if (!--life[i]) { cells[i] = 0; anchored[i] = 0; return; }
+    if (!--life[i]) { cells[i] = 0; anchored[i] = 0; crumble(i); return; }
     const to = neighbour(i);
     if (cells[to] === WOOD && Math.random() < 0.12 && wet(to) < 0) ignite(to);
     if (cells[to] === OIL && Math.random() < 0.5) igniteOil(to);
@@ -230,6 +236,17 @@ function createSand(cfg) {
       if (to !== i) { move(i, to); flow[to] = dir; return; }
     }
     moving[i] = 0; flow[i] = 0;
+  }
+
+  // Antorcha fija: prende el aceite y la madera seca que toque, y nunca se apaga.
+  function torch(x, y) {
+    for (let cy = Math.floor(y - 2.5); cy <= y + 2; cy++) for (let cx = Math.floor(x - 2.5); cx <= x + 2; cx++) {
+      if (cx < 0 || cx >= W || cy < 0 || cy >= H || Math.hypot(cx + 0.5 - x, cy + 0.5 - y) > 2.6) continue;
+      const i = cy * W + cx;
+      if (cells[i] === OIL) igniteOil(i);
+      else if (cells[i] === WOOD && Math.random() < 0.02 && wet(i) < 0) ignite(i);
+      else if (!cells[i] && !solid[i] && cy + 0.5 < y && Math.random() < 0.03) flame(i);
+    }
   }
 
   // Cuánto del melón está bajo el agua (0 a 1), mirando la superficie a sus lados.
@@ -479,6 +496,6 @@ function createSand(cfg) {
     }
   }
 
-  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight, carry, reach, empty };
+  return { W, H, cells, reset, step, displace, contacts, around, water, steam, load, paint, erase, gate, weight, carry, reach, empty, torch };
 }
 if (typeof module !== 'undefined') module.exports = { createSand };

@@ -17,6 +17,7 @@ function emptyLevel() {
     catapults: [],               // catapultas: [x, y, vx, vy]; (x, y) apoyo de la cuchara, (vx, vy) disparo
     buttons: [],                 // botones: [x, y] (centro, sobre su apoyo)
     doors: [],                   // puertas: [x0, y0, x1, y1]; cualquier botón las abre
+    torches: [],                 // antorchas fijas: [x, y] (la llama)
     cells: '',                   // materiales comprimidos
     tools: { sand: 300, water: 0, wood: 0, fire: 0, steam: 0, oil: 0 }, // lo que puede gastar el jugador
   };
@@ -46,7 +47,7 @@ function parseLevel(text) {
   const level = JSON.parse(text);
   const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y);
   if (level.v !== 1 || !point(level.melon) || !point(level.exit) || !Array.isArray(level.strokes) ||
-      typeof level.cells !== 'string' || !level.tools || !Array.isArray(level.rocks || []) || !Array.isArray(level.spikes || []) || !Array.isArray(level.pads || []) || !Array.isArray(level.belts || []) || !Array.isArray(level.fans || []) || !Array.isArray(level.catapults || []) || !Array.isArray(level.buttons || []) || !Array.isArray(level.doors || [])) throw new Error('No es un nivel');
+      typeof level.cells !== 'string' || !level.tools || !Array.isArray(level.rocks || []) || !Array.isArray(level.spikes || []) || !Array.isArray(level.pads || []) || !Array.isArray(level.belts || []) || !Array.isArray(level.fans || []) || !Array.isArray(level.catapults || []) || !Array.isArray(level.buttons || []) || !Array.isArray(level.doors || []) || !Array.isArray(level.torches || [])) throw new Error('No es un nivel');
   return level;
 }
 if (typeof module !== 'undefined') module.exports = { ENTRY, STROKE_R, emptyLevel, encodeCells, decodeCells, parseLevel };

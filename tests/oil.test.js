@@ -30,3 +30,10 @@ g = game([[20, 91, 80, 92, 9], [80, 80, 83, 92, 5], [21, 90, 22, 91, 7]], { rock
 run(g, 12);
 assert(where(g, 5).n < 36, 'la madera debe prender');
 console.log('mecha: quedan', where(g, 5).n, 'de 36 tablas\nOK');
+// antorcha: el reguero la toca y lleva el fuego al muro; sin aceite, no pasa nada
+for (const oil of [true, false]) {
+  g = game([...(oil ? [[53, 90, 80, 92, 9]] : []), [50, 70, 53, 92, 5]], { rocks: [], torches: [[78, 89]], melon: { x: 130, y: 84 } });
+  run(g, 14);
+  assert(oil ? where(g, 5).n < 33 : where(g, 5).n === 66, `antorcha (aceite ${oil}): ${where(g, 5).n} tablas`);
+}
+console.log('antorcha: solo prende el muro si el aceite la une a él\nOK');

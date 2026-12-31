@@ -37,6 +37,7 @@ function buildLevelRoom(level, cfg) {
   });
   room.catapults = (level.catapults || []).map(makeCatapult);
   const cataParts = room.catapults.flatMap(c => c.parts);
+  room.torches = level.torches || [];
   room.buttons = (level.buttons || []).map(([x, y]) => ({ x, y, down: false, plate: line([x - 4, y, x + 4, y]) }));
   room.doors = (level.doors || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, open: 0 }));
   room.segments.push(...room.strokes, ...room.pads, ...room.belts, ...room.fans.map(f => f.body), ...cataParts, ...room.rocks, ...room.doors);
@@ -168,6 +169,7 @@ function createGame(level, base, carried) {
       stepFans(room, sand, melon, cfg);
       stepCatapults(room, sand, melon, cfg.step);
       for (const p of room.pads) p.squash = Math.max(0, p.squash - 5 * cfg.step);
+      for (const [x, y] of room.torches) sand.torch(x, y);
       sand.step(melon, halfLength(melon), hit);
       for (const b of room.belts) {
         for (b.acc += Math.abs(b.u) * cfg.step; b.acc >= 1; b.acc--) sand.carry(b, melon, halfLength(melon));

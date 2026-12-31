@@ -512,6 +512,27 @@ function drawShadow(ctx, melon) {
 
 // view (solo en la historia): el fondo y la posición ya vienen puestos;
 // view.still = habitación vecina, sin melón ni partículas.
+// Antorcha: mango, cazoleta y una llama que respira.
+function drawTorches(ctx, torches) {
+  const t = performance.now() / 1000;
+  for (const [x, y] of torches) {
+    ctx.fillStyle = '#4a3550'; ctx.fillRect(x - 0.6, y + 1.5, 1.2, 5);
+    ctx.fillStyle = '#8a6a5c'; ctx.fillRect(x - 2, y + 0.8, 4, 1.4);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,140,40,.18)';
+    ctx.beginPath(); ctx.arc(x, y - 0.5, 4.5 + Math.sin(t * 9 + x) * 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    for (const [color, w, h] of [['#ff7a2a', 1.7, 4], ['#ffd45c', 1, 2.6]]) {
+      const tip = h + Math.sin(t * 13 + x + w) * 0.6;
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w, y + 1.4, x, y + 1.4);
+      ctx.quadraticCurveTo(x + w, y + 1.4, x + w, y); ctx.quadraticCurveTo(x + w * 0.4, y - tip * 0.4, x, y - tip);
+      ctx.quadraticCurveTo(x - w * 0.4, y - tip * 0.4, x - w, y); ctx.fill();
+    }
+  }
+}
+
 function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   if (!view) {
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -528,6 +549,7 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   drawPads(ctx, room.pads);
   drawDoors(ctx, room.doors);
   drawButtons(ctx, room.buttons);
+  drawTorches(ctx, room.torches || []);
   if (room.exit) drawExit(ctx, room.exit);
   const t = performance.now() / 1000;
   drawCells(ctx, sand, t, view?.still);

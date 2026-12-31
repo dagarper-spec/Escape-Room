@@ -5,7 +5,7 @@
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16, CATA_GAIN = 2.6, CATA_MIN = 60, CATA_MAX = 180, FAN_MIN = 24, FAN_MAX = 88;
-  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'cup', 'button', 'door', 'wood', 'sand', 'water', 'oil', 'fire', 'melon', 'erase'];
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'cup', 'button', 'door', 'torch', 'wood', 'sand', 'water', 'oil', 'fire', 'melon', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -62,6 +62,7 @@
     }
     for (const key of ['rocks', 'doors']) level[key] = (level[key] || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
     level.buttons = (level.buttons || []).filter(b => b[0] > ENTRY);
+    level.torches = (level.torches || []).filter(t => t[0] > ENTRY + 2);
     level.fans = (level.fans || []).filter(f => f[0] > ENTRY);
     level.catapults = (level.catapults || []).filter(c => c[0] - 6 > ENTRY && cupSpot(c)[0] - 7 > ENTRY);
   }
@@ -74,6 +75,7 @@
       const [cx, cy] = cupSpot(c);
       return Math.hypot(p.x - c[0], p.y - c[1]) > 7 && Math.hypot(p.x - cx, p.y - cy + 4) > 8;
     });
+    level.torches = (level.torches || []).filter(([x, y]) => Math.hypot(p.x - x, p.y - y) > 6);
     level.buttons = (level.buttons || []).filter(([x, y]) => Math.abs(p.x - x) > 6 || Math.abs(p.y - y) > 4);
     const far = ([x0, y0, x1, y1]) => {
       const dx = x1 - x0, dy = y1 - y0;
@@ -192,6 +194,10 @@
       else if (tool === 'door') (level.doors ||= []).push(door(a, b));
       else woodLine(a, b);
     } else if (tool === 'button') place(p);
+    else if (tool === 'torch') { // donde se toque; si hay otra cerca, se mueve
+      const at = [Math.max(minX() + 3, Math.min(137, Math.round(p.x))), Math.max(6, Math.min(CONFIG.floor - 2, Math.round(p.y)))];
+      level.torches = [...(level.torches || []).filter(t => Math.hypot(t[0] - at[0], t[1] - at[1]) > 8), at];
+    }
     else if (tool === 'cup') moveCup(p);
     else if (tool === 'melon') level.melon = inside(p);
     else if (tool === 'exit') level.exit = inside(p);
