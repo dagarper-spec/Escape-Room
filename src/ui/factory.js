@@ -5,7 +5,7 @@
   canvas.width = CONFIG.width * SCALE; canvas.height = CONFIG.height * SCALE;
 
   const KEY = 'melon-fabrica', GRID = 4, DOOR_MIN = 16, CATA_GAIN = 2.6, CATA_MIN = 60, CATA_MAX = 180, FAN_MIN = 24, FAN_MAX = 88;
-  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'cup', 'button', 'door', 'torch', 'wood', 'sand', 'water', 'oil', 'fire', 'melon', 'erase'];
+  const EDIT_TOOLS = ['stone', 'rock', 'spikes', 'pad', 'belt', 'fan', 'catapult', 'cup', 'button', 'door', 'torch', 'wood', 'sand', 'water', 'oil', 'powder', 'crack', 'fire', 'melon', 'erase'];
   let level = { ...emptyLevel(), id: newId() }, cells = decodeCells('');
   try {
     const saved = localStorage.getItem(KEY);
@@ -47,8 +47,8 @@
       for (let x = Math.max(value === 'erase' ? 0 : minX(), Math.floor(p.x - r)); x <= Math.min(CONFIG.width - CONFIG.wall - 1, p.x + r); x++) {
         if (Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > r) continue;
         const i = y * CONFIG.width + x;
-        if (value === 'fire') cells[i] = cells[i] === 5 || cells[i] === 6 ? 6 : cells[i] >= 9 ? 10 : 7; // sobre madera o aceite, lo enciende
-        else cells[i] = value === 'sand' ? 1 + (Math.random() * 3 | 0) : { wood: 5, water: 4, oil: 9, erase: 0 }[value];
+        if (value === 'fire') cells[i] = cells[i] === 5 || cells[i] === 6 ? 6 : cells[i] === 9 || cells[i] === 10 ? 10 : 7; // sobre madera o aceite, lo enciende
+        else cells[i] = value === 'sand' ? 1 + (Math.random() * 3 | 0) : { wood: 5, water: 4, oil: 9, powder: 11, erase: 0 }[value];
       }
     }
   }
@@ -60,7 +60,7 @@
     for (const key of ['strokes', 'spikes', 'pads', 'belts']) {
       level[key] = (level[key] || []).filter(s => s[0] > ENTRY || s[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, keepX(c), d]);
     }
-    for (const key of ['rocks', 'doors']) level[key] = (level[key] || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
+    for (const key of ['rocks', 'doors', 'cracks']) level[key] = (level[key] || []).filter(r => r[2] > ENTRY).map(([a, b, c, d]) => [keepX(a), b, c, d]);
     level.buttons = (level.buttons || []).filter(b => b[0] > ENTRY);
     level.torches = (level.torches || []).filter(t => t[0] > ENTRY + 2);
     level.fans = (level.fans || []).filter(f => f[0] > ENTRY);
@@ -70,6 +70,7 @@
     const miss = ([x0, y0, x1, y1]) => p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1;
     level.rocks = (level.rocks || []).filter(miss);
     level.doors = (level.doors || []).filter(miss);
+    level.cracks = (level.cracks || []).filter(miss);
     level.fans = (level.fans || []).filter(([x, y]) => Math.hypot(p.x - x, p.y - y) > 7);
     level.catapults = (level.catapults || []).filter(c => { // tocando la cuchara o el cubo
       const [cx, cy] = cupSpot(c);
@@ -171,7 +172,7 @@
 
   function edit(kind, p) {
     if (kind === 'down') remember();
-    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes' || tool === 'pad' || tool === 'belt' || tool === 'fan' || tool === 'catapult' || tool === 'door') {
+    if (tool === 'stone' || tool === 'wood' || tool === 'rock' || tool === 'spikes' || tool === 'pad' || tool === 'belt' || tool === 'fan' || tool === 'catapult' || tool === 'door' || tool === 'crack') {
       if (kind === 'down') line = { a: snap(p), b: snap(p) };
       if (!line) return;
       line.b = snap(p);
@@ -191,6 +192,7 @@
       else if (tool === 'pad') (level.pads ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'spikes') (level.spikes ||= []).push([a.x, a.y, b.x, b.y]);
       else if (tool === 'rock') (level.rocks ||= []).push(block(a, b));
+      else if (tool === 'crack') (level.cracks ||= []).push(block(a, b));
       else if (tool === 'door') (level.doors ||= []).push(door(a, b));
       else woodLine(a, b);
     } else if (tool === 'button') place(p);
@@ -353,7 +355,7 @@
         for (let x = GRID * 2; x < CONFIG.width - CONFIG.wall; x += GRID * 2) ctx.fillRect(x - 0.25, y - 0.25, 0.5, 0.5);
       }
     }
-    if (line && (tool === 'rock' || tool === 'door')) {
+    if (line && (tool === 'rock' || tool === 'door' || tool === 'crack')) {
       ctx.fillStyle = tool === 'door' ? 'rgba(213,116,94,.65)' : 'rgba(205,189,184,.7)';
       ctx.fillRect(Math.min(line.a.x, line.b.x), Math.min(line.a.y, line.b.y),
         Math.abs(line.b.x - line.a.x) || GRID, Math.abs(line.b.y - line.a.y) || GRID);

@@ -40,8 +40,9 @@ function buildLevelRoom(level, cfg) {
   room.pour = level.pour || [];
   room.torches = (level.torches || []).map(([x, y]) => [x, y, false]); // el tercero: apagada
   room.buttons = (level.buttons || []).map(([x, y]) => ({ x, y, down: false, plate: line([x - 4, y, x + 4, y]) }));
+  room.cracks = (level.cracks || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, broken: false }));
   room.doors = (level.doors || []).map(([x0, y0, x1, y1]) => ({ box: true, x0, y0, x1, y1, full: y1, open: 0 }));
-  room.segments.push(...room.strokes, ...room.pads, ...room.belts, ...room.fans.map(f => f.body), ...cataParts, ...room.rocks, ...room.doors);
+  room.segments.push(...room.strokes, ...room.pads, ...room.belts, ...room.fans.map(f => f.body), ...cataParts, ...room.rocks, ...room.doors, ...room.cracks);
   room.exit = isRoom ? null : level.exit;
   return room;
 }
@@ -130,6 +131,24 @@ function stepCatapults(room, sand, melon, dt) {
   }
 }
 
+// Explosión: empuja al melón alejándolo de su centro y revienta los muros agrietados cercanos.
+const BLAST_REACH = 36, BLAST_MAX = 150, CRACK_GRAINS = 30;
+function stepBlast(room, sand, melon) {
+  const b = sand.blast;
+  if (!b.n) return;
+  const x = b.x / b.n, y = b.y / b.n, dx = melon.x - x, dy = melon.y - y, d = Math.hypot(dx, dy);
+  const v = Math.min(BLAST_MAX, b.n * 1.25) * Math.max(0, 1 - d / BLAST_REACH);
+  if (v > 8) { wake(melon); melon.y -= 1; melon.vx += dx / (d || 1) * v; melon.vy += ((d > 0.5 ? dy / d : -1) - 0.6) * v; melon.count = 0; }
+  for (const c of room.cracks) {
+    const gap = Math.hypot(x - Math.max(c.x0, Math.min(c.x1, x)), y - Math.max(c.y0, Math.min(c.y1, y)));
+    if (c.broken || b.n < CRACK_GRAINS || gap > 7 + Math.sqrt(b.n) / 2) continue;
+    c.broken = true; c.y1 = c.y0; sand.gate(c);
+    room.segments.splice(room.segments.indexOf(c), 1);
+  }
+  room.boom = { x, y, n: b.n, age: 0 };
+  b.x = b.y = b.n = 0;
+}
+
 // "carried": el melón tal como salió de la habitación anterior.
 function createGame(level, base, carried) {
   const isRoom = level.mode === 'room';
@@ -141,6 +160,7 @@ function createGame(level, base, carried) {
   if (isRoom) for (let y = 0; y < cfg.height; y++) cells.fill(0, y * cfg.width, y * cfg.width + 16);
   sand.load(cells);
   room.doors.forEach(d => sand.gate(d));
+  room.cracks.forEach(c => sand.gate(c));
   const melon = createMelon(level.melon.x, level.melon.y, 0, cfg);
   if (carried) { // entra por la izquierda a la misma altura y con la misma velocidad
     const contacts = melon.contacts;
@@ -172,6 +192,8 @@ function createGame(level, base, carried) {
       for (const p of room.pads) p.squash = Math.max(0, p.squash - 5 * cfg.step);
       for (const t of room.torches) if (!t[2]) t[2] = !sand.torch(t[0], t[1]);
       sand.step(melon, halfLength(melon), hit);
+      stepBlast(room, sand, melon);
+      if (room.boom) room.boom.age += cfg.step;
       for (const b of room.belts) {
         for (b.acc += Math.abs(b.u) * cfg.step; b.acc >= 1; b.acc--) sand.carry(b, melon, halfLength(melon));
       }

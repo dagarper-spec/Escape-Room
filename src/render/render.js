@@ -277,6 +277,9 @@ function drawCells(ctx, sand, t, quiet) {
             const shine = Math.sin(x * 0.35 + t * 1.8) * Math.sin(y * 0.9 - t) > 0.93 && depth < 10 ? 28 : 0;
             put(o, 104 - 34 * k + shine, 184 - 56 * k + shine, 210 - 36 * k + shine, 200 + 30 * k);
           }
+        } else if (v === 11) { // pólvora: gris oscuro con algún grano claro
+          const s = GRAIN[(i * 4 + q) & 1023] > 0.8 ? 70 : !above && !qy ? 28 : 0;
+          put(o, 72 + s, 66 + s, 84 + s, 255);
         } else if (v === 9) { // aceite: ámbar, con la línea de arriba dorada
           if (above !== 9 && above !== 10 && !qy && y) put(o, 255, 226, 140, 240);
           else {
@@ -386,6 +389,30 @@ function drawRocks(ctx, rocks, cfg) {
     }
   }
   ctx.drawImage(layer, 0, 0, W, H);
+}
+
+// Muro agrietado: ladrillo claro con grietas; roto, quedan cascotes en el suelo.
+function drawCracks(ctx, cracks) {
+  for (const c of cracks || []) {
+    const { x0, y0, x1, full } = c, w = x1 - x0;
+    ctx.fillStyle = '#b98d7c';
+    if (c.broken) { for (let k = 0; k < 4; k++) ctx.fillRect(x0 - 2 + k * (w + 2) / 3, full - 1 - (k % 2) * 0.6, 1.8, 1.4); continue; }
+    ctx.fillRect(x0, y0, w, full - y0);
+    ctx.fillStyle = '#d9b7a4'; for (let y = y0; y < full; y += 4) ctx.fillRect(x0, y, w, 0.5);
+    ctx.strokeStyle = '#4a3a4e'; ctx.lineWidth = 0.55; ctx.beginPath();
+    for (let y = y0 + 2; y < full - 6; y += 13) {
+      ctx.moveTo(x0 + w * 0.2, y); ctx.lineTo(x0 + w * 0.7, y + 3); ctx.lineTo(x0 + w * 0.35, y + 6); ctx.lineTo(x0 + w * 0.8, y + 9);
+    }
+    ctx.stroke();
+  }
+}
+
+// Fogonazo breve en el centro de la explosión.
+function drawBoom(ctx, boom) {
+  if (!boom || boom.age > 0.35) return;
+  const k = boom.age / 0.35, r = (5 + Math.sqrt(boom.n)) * (0.5 + k);
+  ctx.fillStyle = `rgba(255,214,130,${0.6 * (1 - k)})`;
+  ctx.beginPath(); ctx.arc(boom.x, boom.y, r, 0, Math.PI * 2); ctx.fill();
 }
 
 // Puerta: persiana metálica que sube hacia su dintel; el piloto se pone verde al abrir.
@@ -589,12 +616,14 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   drawCatapults(ctx, room.catapults);
   drawPads(ctx, room.pads);
   drawDoors(ctx, room.doors);
+  drawCracks(ctx, room.cracks);
   drawButtons(ctx, room.buttons);
   drawPour(ctx, room.pour || []);
   drawTorches(ctx, room.torches || []);
   if (room.exit) drawExit(ctx, room.exit);
   const t = performance.now() / 1000;
   drawCells(ctx, sand, t, view?.still);
+  drawBoom(ctx, room.boom);
   if (view?.still) return;
   drawShadow(ctx, melon);
   paintMelon(sprites, melon.yaw, melon.angle + melon.face);
