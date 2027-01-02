@@ -151,7 +151,6 @@ function stepBlast(room, sand, melon) {
 
 // "carried": el melón tal como salió de la habitación anterior.
 function createGame(level, base, carried) {
-  if (level.keepStart) carried = undefined; // salas que empiezan en alto: no heredan la posición
   const isRoom = level.mode === 'room';
   // en los niveles las rampas se dibujan; en las habitaciones la arena y el agua no salen
   const cfg = { ...base, rampDeg: 0, wall: isRoom ? 1 : base.wall };

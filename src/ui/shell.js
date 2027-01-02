@@ -1,4 +1,11 @@
 // Piezas comunes de los menús: iconos de línea y hojas que suben desde abajo.
+
+// Reparto de salas en días (lo usan la historia y la pantalla de niveles).
+const PER_DAY = 8, DAY_SIZES = { 8: 10 }; // excepciones: el Día 9 tiene diez salas
+const sizeOfDay = d => DAY_SIZES[d] || PER_DAY;
+const startOfDay = d => { let n = 0; for (let i = 0; i < d; i++) n += sizeOfDay(i); return n; };
+const dayOfRoom = i => { let d = 0; while (i >= startOfDay(d + 1)) d++; return d; };
+const countDays = n => n ? dayOfRoom(n - 1) + 1 : 0;
 const ICONS = {
   back: 'M15 5 L8 12 L15 19', undo: 'M9 7 L4 12 L9 17 M4 12 H14 a5 5 0 0 1 0 10', erase: 'M4 15 L13 6 L20 13 L13 20 H9 Z M9 11 L16 17',
   note: 'M6 3 H18 V21 H6 Z M9 8 H15 M9 12 H15 M9 16 H13', more: 'M5 12 h.1 M12 12 h.1 M19 12 h.1', retry: 'M19 12 a7 7 0 1 1 -2 -5 M17 3 V8 H12',

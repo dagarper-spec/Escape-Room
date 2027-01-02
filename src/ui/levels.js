@@ -1,7 +1,7 @@
 // Los días y sus habitaciones: jugar y, con la llave puesta, gestionarlas.
 (() => {
   const $ = id => document.getElementById(id);
-  const PER_DAY = 8, SAVE_KEY = 'melon-dias';
+  const SAVE_KEY = 'melon-dias';
   // cielo, montes, suelo y sol de cada momento del día
   const SKIES = [['#f6b8a2', '#d98c93', '#a96b8d', '#fff4dc'], ['#9fd3d6', '#8dbfb5', '#5f9a98', '#fffbe8'],
     ['#d9769a', '#a65a85', '#6f4579', '#ffe0a3'], ['#3a3d73', '#3f3d74', '#2a2852', '#eef0ff']];
@@ -75,15 +75,15 @@
     drafts = readDrafts();
     const all = rooms(), owner = !!getToken(), progress = saved();
 
-    $('days').replaceChildren(...Array.from({ length: Math.ceil(all.length / PER_DAY) }, (_, d) => {
-      const group = all.slice(d * PER_DAY, (d + 1) * PER_DAY), locked = d > progress.open && !owner;
+    $('days').replaceChildren(...Array.from({ length: countDays(all.length) }, (_, d) => {
+      const group = all.slice(startOfDay(d), startOfDay(d + 1)), locked = d > progress.open && !owner;
       const record = progress.records[d], valid = record && record.day === group.map(r => r.id).join();
       const box = document.createElement('section');
       box.className = 'day';
       box.innerHTML = `<header><span class="caps">Día ${d + 1}</span><span></span></header><div class="grid"></div>`;
       box.querySelector('header span + span').textContent = locked ? 'bloqueado' : valid ? `récord ${clock(record.time)}` : '';
       box.lastElementChild.append(...group.map((level, n) => {
-        const moment = Math.floor(n / 2), pending = drafts.some(x => x.id === level.id);
+        const moment = Math.floor(n * 4 / sizeOfDay(d)), pending = drafts.some(x => x.id === level.id);
         const b = document.createElement('button');
         b.className = 'tile' + (moment === 3 ? ' night' : '') + (locked ? ' locked' : '') + (pending ? ' pending' : '');
         b.disabled = locked;
