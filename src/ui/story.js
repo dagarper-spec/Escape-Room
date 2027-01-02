@@ -14,7 +14,6 @@
   const SLIDE = 1.8; // segundos que tarda la cámara en pasar a la habitación siguiente
   const PEEK = 46, NEAR = 93; // en el último tercio la cámara avanza y enseña un tercio de la siguiente
   let peek = 0, push = 0, camSpeed = 0; // cuánto se ha asomado y con qué velocidad arranca el viaje
-  const VEIL = 0.4; // la habitación siguiente se ve apagada hasta que se entra
   // ¿queda algo por resolver delante? Entonces no se avanza: taparía la parte izquierda.
   const blocked = g => [...g.room.doors.filter(d => d.open < 0.9), ...g.room.cracks.filter(c => !c.broken),
     ...g.room.rocks.filter(r => r.y1 >= 88), ...(g.level.spikes || []).map(([x0]) => ({ x0 }))].some(b => b.x0 > g.melon.x);
@@ -156,16 +155,8 @@
       ctx.restore();
     };
     if (cam < 0) room(previous, -W, { still: true });
-    // velo claro: sobre la siguiente mientras espera; al entrar se va deshaciendo
-    const veil = (offset, alpha) => {
-      const x = offset - cam - lean;
-      if (alpha <= 0 || x >= W) return;
-      ctx.fillStyle = `rgba(246,239,230,${alpha})`;
-      ctx.fillRect(x, 0, W, game.cfg.height);
-    };
-    if (next && cam + lean > 0) { room(next, W, { still: true }); veil(W, VEIL); }
-    room(game, 0, {}); // encima: el melón asoma sin quedar bajo el velo
-    if (cam < 0) veil(0, VEIL * Math.max(0, 1 - slide * 2));
+    if (next && cam + lean > 0) room(next, W, { still: true }); // la siguiente, quieta pero con su color
+    room(game, 0, {}); // encima: el melón asoma sobre la siguiente
     toolBar($('tools'), game.budget, tool, t => tool = t);
     const best = record(dayOf(index));
     $('clock').textContent = `${clock(time)}` + (best === null ? '' : ` · récord ${clock(best)}`);
