@@ -407,12 +407,84 @@ function drawCracks(ctx, cracks) {
   }
 }
 
-// Fogonazo breve en el centro de la explosión.
-function drawBoom(ctx, boom) {
-  if (!boom || boom.age > 0.35) return;
-  const k = boom.age / 0.35, r = (5 + Math.sqrt(boom.n)) * (0.5 + k);
-  ctx.fillStyle = `rgba(255,214,130,${0.6 * (1 - k)})`;
-  ctx.beginPath(); ctx.arc(boom.x, boom.y, r, 0, Math.PI * 2); ctx.fill();
+// Efectos de explosión. Piezas reservadas de antemano (pool): al detonar no se crea nada.
+const FX = Array.from({ length: 260 }, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 1, kind: 0 }));
+const SPARK = 0, FLAME = 1, SMOKE = 2, RUBBLE = 3;
+let fxNext = 0, fxRoom = null, fxBoom = null, fxBroken = 0, fxLast = 0;
+
+function spawn(kind, x, y, vx, vy, life, size) {
+  const p = FX[fxNext]; fxNext = (fxNext + 1) % FX.length;
+  p.kind = kind; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size;
+}
+
+// Lanza n piezas en abanico, sobre todo hacia arriba.
+function burst(kind, n, x, y, speed, life, size, spread = 2) {
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * spread, v = speed * (0.3 + Math.random() * 0.7);
+    spawn(kind, x + (Math.random() - 0.5) * spread * 3, y - Math.random() * 2, Math.cos(a) * v, Math.sin(a) * v,
+      life * (0.5 + Math.random() * 0.5), size * (0.6 + Math.random() * 0.8));
+  }
+}
+
+// Mira si ha estallado algo o caído un muro, mueve las piezas (Delta Time) y las pinta.
+function drawEffects(ctx, room) {
+  const now = performance.now() / 1000, dt = Math.min(0.05, now - fxLast);
+  fxLast = now;
+  const broken = (room.cracks || []).filter(c => c.broken);
+  if (room !== fxRoom) { fxRoom = room; fxBoom = room.boom; fxBroken = broken.length; for (const p of FX) p.life = 0; }
+  const boom = room.boom;
+  if (boom && boom !== fxBoom) {
+    fxBoom = boom;
+    const k = Math.min(1, boom.n / 200);
+    burst(SMOKE, 8 + k * 12 | 0, boom.x, boom.y, 22, 1.1, 2.6);
+    burst(FLAME, 20 + k * 30 | 0, boom.x, boom.y, 42, 0.5, 2.2);
+    burst(SPARK, 30 + k * 40 | 0, boom.x, boom.y, 110, 0.8, 0.7, 1.4);
+  }
+  if (broken.length > fxBroken) for (const c of broken.slice(fxBroken)) {
+    for (let y = c.y0; y < c.full; y += 5) {
+      burst(RUBBLE, 5, (c.x0 + c.x1) / 2, Math.min(y + 3, c.full - 1), 65, 1.2, 1.5);
+      burst(SPARK, 3, (c.x0 + c.x1) / 2, y, 80, 0.5, 0.6);
+    }
+  }
+  fxBroken = broken.length;
+
+  if (boom && boom.age < 0.3) { // fogonazo
+    const k = boom.age / 0.3, r = (6 + Math.sqrt(boom.n)) * (0.6 + k);
+    const g = ctx.createRadialGradient(boom.x, boom.y, 0, boom.x, boom.y, r);
+    g.addColorStop(0, `rgba(255,250,220,${0.95 * (1 - k)})`);
+    g.addColorStop(0.45, `rgba(255,170,60,${0.7 * (1 - k)})`);
+    g.addColorStop(1, 'rgba(255,90,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(boom.x, boom.y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const p of FX) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    if (p.life <= 0) continue;
+    const heavy = p.kind === SPARK || p.kind === RUBBLE;
+    p.vy += (heavy ? 130 : -14) * dt;
+    if (!heavy) { p.vx *= 1 - 3 * dt; p.vy *= 1 - 2 * dt; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.kind === RUBBLE && p.y > 91) { p.y = 91; p.vy *= -0.3; p.vx *= 0.6; }
+    const k = p.life / p.max;
+    if (p.kind === SMOKE) {
+      ctx.fillStyle = `rgba(86,74,96,${0.35 * k})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (2 - k), 0, Math.PI * 2); ctx.fill();
+    } else if (p.kind === RUBBLE) {
+      ctx.fillStyle = `rgba(185,141,124,${Math.min(1, k * 3)})`;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    } else { // fuego y chispas suman luz: se ven incandescentes
+      ctx.globalCompositeOperation = 'lighter';
+      if (p.kind === FLAME) {
+        ctx.fillStyle = `rgba(255,${80 + 160 * k | 0},40,${0.6 * k})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + k), 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = `rgba(255,${150 + 100 * k | 0},${60 + 100 * k | 0},${Math.min(1, k * 2)})`;
+        ctx.lineWidth = p.size; ctx.beginPath(); ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
 }
 
 // Puerta: persiana metálica que sube hacia su dintel; el piloto se pone verde al abrir.
@@ -623,7 +695,6 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
   if (room.exit) drawExit(ctx, room.exit);
   const t = performance.now() / 1000;
   drawCells(ctx, sand, t, view?.still);
-  drawBoom(ctx, room.boom);
   if (view?.still) return;
   drawShadow(ctx, melon);
   paintMelon(sprites, melon.yaw, melon.angle + melon.face);
@@ -640,4 +711,5 @@ function drawScene(ctx, room, melon, sprites, cfg, sand, view) {
     ctx.restore();
   }
   drawParticles(ctx, melon, t);
+  drawEffects(ctx, room);
 }

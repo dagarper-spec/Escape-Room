@@ -2,7 +2,8 @@
 function createSound() {
   const KEY = 'melon-sonido'; // los golpes del melón van en silencio
   const FILES = { button: ['plate', 3], open: ['door_open', 2],
-    close: ['door_close', 4], shot: ['bolt', 2], spike: ['slice', 2], win: ['bell', 3] };
+    close: ['door_close', 4], shot: ['bolt', 2], spike: ['slice', 2], win: ['bell', 3],
+    boom: ['boom', 3], rumble: ['rumble', 3], crack: ['mining', 3] };
   const SONGS = ['quiet_horizon', 'twilight_embers'], VOLUME = 0.25, FADE = 3; // se alternan por día
   let on = true, ctx = null, master = null, songs = null, song = 0, game = null, was = null;
   const buffers = {}, last = {};
@@ -60,6 +61,7 @@ function createSound() {
     buttons: g.room.buttons.map(b => b.down), doors: g.room.doors.map(d => d.open),
     moving: g.room.doors.map((d, i) => was ? Math.sign(d.open - was.doors[i]) || 0 : 0),
     swings: g.room.catapults.map(c => c.swing),
+    boom: g.room.boom, broken: g.room.cracks.filter(c => c.broken).length,
   });
   // Llamar tras cada paso: compara con el anterior y suena lo que haya cambiado.
   function step(g) {
@@ -71,6 +73,12 @@ function createSound() {
       now.moving.forEach((dir, i) => { if (dir && dir !== was.moving[i]) play(dir > 0 ? 'open' : 'close', 0.7, 0.5); });
       if (now.won && !was.won) play('win', 0.8);
       if (now.lost && !was.lost) play('spike');
+      // la explosión suena más fuerte cuanta más pólvora; el muro añade su derrumbe
+      if (now.boom && now.boom !== was.boom) { // chasquido y, debajo, el retumbo
+        const force = Math.min(0.9, 0.35 + now.boom.n / 400);
+        play('boom', force, 0.12); play('rumble', force * 0.7, 0.25);
+      }
+      if (now.broken > was.broken) play('crack', 0.9, 0.2);
     }
     was = now;
   }
