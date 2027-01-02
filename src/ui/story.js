@@ -7,13 +7,17 @@
 
   const query = new URLSearchParams(location.search);
   const SAVE_KEY = 'melon-dias', PER_DAY = 8; // días abiertos y récord de cada uno
-  let rooms = [], first = 0, index = 0, game = null, previous = null;
+  let rooms = [], first = 0, index = 0, game = null, previous = null, next = null;
   let finger = null, tool = 'sand', started = false, finished = false, time = 0, lostFor = 0;
   let note = '', noteTime = 0, whole = true; // aviso de día completado; ¿se juega el día entero?
   let cam = 0; // borde izquierdo de la vista, medido desde la habitación actual
   const SLIDE = 1.8; // segundos que tarda la cámara en pasar a la habitación siguiente
-  const PEEK = 12, NEAR = 100; // se asoma a la siguiente cuando el melón llega a la salida
-  let peek = 0, push = 0; // cuánto se ha asomado y con qué velocidad arranca el viaje
+  const PEEK = 46, NEAR = 93; // en el último tercio la cámara avanza y enseña un tercio de la siguiente
+  let peek = 0, push = 0, camSpeed = 0; // cuánto se ha asomado y con qué velocidad arranca el viaje
+  const VEIL = 0.4; // la habitación siguiente se ve apagada hasta que se entra
+  // ¿queda algo por resolver delante? Entonces no se avanza: taparía la parte izquierda.
+  const blocked = g => [...g.room.doors.filter(d => d.open < 0.9), ...g.room.cracks.filter(c => !c.broken),
+    ...g.room.rocks.filter(r => r.y1 >= 88), ...(g.level.spikes || []).map(([x0]) => ({ x0 }))].some(b => b.x0 > g.melon.x);
   let from = 0, slide = 1; // de dónde salió la cámara y cuánto lleva del viaje (0..1)
   // arranca y frena sin tirones
   // Curva de Hermite: sale de "from" con velocidad "push" y llega a 0 frenando.
@@ -57,6 +61,8 @@
   function enter(i, carried) {
     index = i; finger = null; lostFor = 0;
     game = createGame(rooms[i], CONFIG, carried);
+    game.level = rooms[i];
+    next = i + 1 < rooms.length ? createGame(rooms[i + 1], CONFIG) : null; // solo para verla: no se simula
     if (!Object.keys(game.budget).some(t => t === tool && game.budget[t] > 0)) {
       tool = Object.keys(game.budget).find(t => game.budget[t] > 0) || 'sand';
     }
@@ -97,9 +103,9 @@
       const best = dayDone && finishDay(day);
       if (index + 1 < rooms.length) {
         const { contacts, ...carried } = game.melon;
-        previous = game; from = cam - W; slide = 0; cam = from; peek = 0;
+        previous = game; from = cam - W; slide = 0; cam = from; peek = 0; // sin salto: la vista no se mueve
         // la cámara sale a la velocidad del melón, así no lo pierde
-        push = Math.min(Math.max(carried.vx, 20) * SLIDE, -3 * from);
+        push = Math.min(Math.max(carried.vx, camSpeed, 20) * SLIDE, -3 * from);
         if (dayDone) { // nuevo día: el reloj vuelve a cero
           note = `¡Día ${day + 1} completado en ${clock(time)}!${best ? ' Récord' : ''}`;
           noteTime = 4; time = 0; whole = true;
@@ -114,8 +120,10 @@
     slide = Math.min(1, slide + CONFIG.step / SLIDE);
     if (!finger) { // con el dedo puesto la vista no se mueve
       const close = Math.max(0, Math.min(1, (game.melon.x - NEAR) / (W - NEAR)));
-      const target = slide >= 1 && index + 1 < rooms.length ? PEEK * close * close * (3 - 2 * close) : 0;
-      peek += (target - peek) * (1 - Math.exp(-3 * CONFIG.step));
+      const target = slide >= 1 && next && !blocked(game) ? PEEK * close * close * (1.5 - 0.5 * close) : 0;
+      const before = peek;
+      peek += (target - peek) * (1 - Math.exp(-5 * CONFIG.step));
+      camSpeed = (peek - before) / CONFIG.step;
     }
     cam = slide < 1 ? travel(slide) : peek;
     if (!finger) {
@@ -148,7 +156,16 @@
       ctx.restore();
     };
     if (cam < 0) room(previous, -W, { still: true });
-    room(game, 0, {});
+    // velo claro: sobre la siguiente mientras espera; al entrar se va deshaciendo
+    const veil = (offset, alpha) => {
+      const x = offset - cam - lean;
+      if (alpha <= 0 || x >= W) return;
+      ctx.fillStyle = `rgba(246,239,230,${alpha})`;
+      ctx.fillRect(x, 0, W, game.cfg.height);
+    };
+    if (next && cam + lean > 0) { room(next, W, { still: true }); veil(W, VEIL); }
+    room(game, 0, {}); // encima: el melón asoma sin quedar bajo el velo
+    if (cam < 0) veil(0, VEIL * Math.max(0, 1 - slide * 2));
     toolBar($('tools'), game.budget, tool, t => tool = t);
     const best = record(dayOf(index));
     $('clock').textContent = `${clock(time)}` + (best === null ? '' : ` · récord ${clock(best)}`);
