@@ -1,7 +1,7 @@
 // Piezas comunes de los menús: iconos de línea y hojas que suben desde abajo.
 
 // Reparto de salas en días (lo usan la historia y la pantalla de niveles).
-const PER_DAY = 8, DAY_SIZES = { 8: 10 }; // excepciones: el Día 9 tiene diez salas
+const PER_DAY = 8, DAY_SIZES = {}; // excepciones de tamaño por día (índice desde 0)
 const sizeOfDay = d => DAY_SIZES[d] || PER_DAY;
 const startOfDay = d => { let n = 0; for (let i = 0; i < d; i++) n += sizeOfDay(i); return n; };
 const dayOfRoom = i => { let d = 0; while (i >= startOfDay(d + 1)) d++; return d; };
