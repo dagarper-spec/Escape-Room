@@ -4,10 +4,11 @@ function createSound() {
   const FILES = { button: ['plate', 3], open: ['door_open', 2],
     close: ['door_close', 4], shot: ['bolt', 2], spike: ['slice', 2], win: ['bell', 3],
     boom: ['boom', 3], rumble: ['rumble', 3], crack: ['mining', 3] };
-  const SONGS = ['quiet_horizon', 'twilight_embers'], VOLUME = 0.25, FADE = 3; // se alternan por día
-  let on = true, ctx = null, master = null, songs = null, song = 0, game = null, was = null;
+  const SONGS = ['quiet_horizon', 'twilight_embers', 'midnight_haze', 'nocturnal_drift'], VOLUME = 0.25;
+  const SONG_KEY = 'melon-cancion'; // suenan en orden y en bucle; al volver se sigue por la misma
+  let on = true, ctx = null, master = null, music = null, song = 0, game = null, was = null;
   const buffers = {}, last = {};
-  try { on = localStorage.getItem(KEY) !== 'no'; } catch (e) {}
+  try { on = localStorage.getItem(KEY) !== 'no'; song = (+localStorage.getItem(SONG_KEY) || 0) % SONGS.length; } catch (e) {}
 
   // El navegador solo deja sonar después de tocar la pantalla.
   function unlock() {
@@ -23,28 +24,20 @@ function createSound() {
             .then(b => buffers[name].push(b)).catch(() => {}); // si falta un archivo, no suena
         }
       }
-      songs = SONGS.map((file, i) => {
-        const el = new Audio(`audio/${file}.mp3`), gain = ctx.createGain();
-        el.loop = true; el.preload = i === song ? 'auto' : 'none';
-        gain.gain.value = i === song ? VOLUME : 0;
-        ctx.createMediaElementSource(el).connect(gain).connect(master);
-        return { el, gain };
-      });
+      // un solo reproductor: al acabar una canción pasa a la siguiente
+      music = new Audio(`audio/${SONGS[song]}.mp3`);
+      const gain = ctx.createGain(); gain.gain.value = VOLUME;
+      ctx.createMediaElementSource(music).connect(gain).connect(master);
+      music.addEventListener('ended', nextSong);
     }
     if (on) { ctx.resume(); playSong(); }
   }
-  const playSong = () => songs[song].el.play().catch(() => {});
-  const pauseSongs = () => songs.forEach(s => s.el.pause());
-  // Cambia de canción con un fundido; la que sale se para al quedar muda.
-  function setSong(day) {
-    const next = day % SONGS.length;
-    if (next === song) return;
-    song = next;
-    if (!songs) return; // aún no se ha tocado la pantalla: unlock ya usará esta
-    songs.forEach(({ el, gain }, i) => {
-      gain.gain.setTargetAtTime(i === song ? VOLUME : 0, ctx.currentTime, FADE / 4);
-      if (i !== song) setTimeout(() => { if (i !== song) el.pause(); }, FADE * 1000);
-    });
+  const playSong = () => music.play().catch(() => {});
+  const pauseSongs = () => music.pause();
+  function nextSong() {
+    song = (song + 1) % SONGS.length;
+    try { localStorage.setItem(SONG_KEY, song); } catch (e) {}
+    music.src = `audio/${SONGS[song]}.mp3`;
     if (on && !document.hidden) playSong();
   }
   function play(name, volume = 1, gap = 0.15) {
@@ -92,5 +85,5 @@ function createSound() {
     if (!ctx) return;
     if (document.hidden) { pauseSongs(); ctx.suspend(); } else if (on) { ctx.resume(); playSong(); }
   });
-  return { unlock, step, toggle, setSong, get on() { return on; } };
+  return { unlock, step, toggle, get on() { return on; } };
 }

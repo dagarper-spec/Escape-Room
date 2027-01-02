@@ -67,7 +67,6 @@
     }
     $('tools').dataset.tools = '';
     const inDay = i - startOfDay(dayOf(i)), count = Math.min(sizeOfDay(dayOf(i)), rooms.length - startOfDay(dayOf(i)));
-    sound.setSong(dayOf(i)); // cada día, una canción
     $('title').textContent = `Día ${dayOf(i) + 1} · ${MOMENTS[Math.floor(hourOf(i) / 2)]}`;
     $('dots').replaceChildren(...Array.from({ length: count }, (_, n) => {
       const dot = document.createElement('i');
