@@ -19,6 +19,7 @@ function emptyLevel() {
     doors: [],                   // puertas: [x0, y0, x1, y1]; cualquier botón las abre
     rate: {},                    // ritmo de vertido por material (1 = normal)
     pour: null,                  // zonas [x0, y0, x1, y1] donde se puede verter; null = en todas partes
+    keepStart: false,            // true: el melón empieza en su sitio aunque venga de otra sala
     cracks: [],                  // muros agrietados [x0, y0, x1, y1]: solo los rompe una explosión
     torches: [],                 // antorchas fijas: [x, y] (la llama)
     cells: '',                   // materiales comprimidos

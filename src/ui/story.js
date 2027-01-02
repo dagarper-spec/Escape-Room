@@ -7,6 +7,10 @@
 
   const query = new URLSearchParams(location.search);
   const SAVE_KEY = 'melon-dias', PER_DAY = 8; // días abiertos y récord de cada uno
+  const SIZES = { 8: 10 }; // excepciones: el Día 9 tiene diez salas
+  const sizeOf = d => SIZES[d] || PER_DAY;
+  const startOf = d => { let n = 0; for (let i = 0; i < d; i++) n += sizeOf(i); return n; };
+  let hop = null; // salto de entrada a una repisa: solo se dibuja
   let rooms = [], first = 0, index = 0, game = null, previous = null, next = null;
   let finger = null, tool = 'sand', started = false, finished = false, time = 0, lostFor = 0;
   let note = '', noteTime = 0, whole = true; // aviso de día completado; ¿se juega el día entero?
@@ -38,10 +42,11 @@
   for (const type of ['pointerdown', 'pointerup']) document.addEventListener(type, e => { if (!mute.contains(e.target)) sound.unlock(); });
 
   const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-  const dayOf = i => Math.floor(i / PER_DAY);
-  const days = () => Math.ceil(rooms.length / PER_DAY);
+  const dayOf = i => { let d = 0; while (i >= startOf(d + 1)) d++; return d; };
+  const hourOf = i => Math.floor((i - startOf(dayOf(i))) * 8 / sizeOf(dayOf(i))); // 0..7 para el cielo
+  const days = () => rooms.length ? dayOf(rooms.length - 1) + 1 : 0;
   // el récord de un día solo vale mientras tenga las mismas habitaciones
-  const dayId = d => rooms.slice(d * PER_DAY, (d + 1) * PER_DAY).map(r => r.id).join();
+  const dayId = d => rooms.slice(startOf(d), startOf(d + 1)).map(r => r.id).join();
   function saved() {
     try { return { open: 0, records: {}, ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; }
     catch (e) { return { open: 0, records: {} }; }
@@ -66,9 +71,10 @@
       tool = Object.keys(game.budget).find(t => game.budget[t] > 0) || 'sand';
     }
     $('tools').dataset.tools = '';
-    const inDay = i % PER_DAY, count = Math.min(PER_DAY, rooms.length - i + inDay);
+    hop = carried && rooms[i].keepStart ? { x: carried.x - W, y: carried.y } : null;
+    const inDay = i - startOf(dayOf(i)), count = Math.min(sizeOf(dayOf(i)), rooms.length - startOf(dayOf(i)));
     sound.setSong(dayOf(i)); // cada día, una canción
-    $('title').textContent = `Día ${dayOf(i) + 1} · ${MOMENTS[Math.floor(inDay / 2)]}`;
+    $('title').textContent = `Día ${dayOf(i) + 1} · ${MOMENTS[Math.floor(hourOf(i) / 2)]}`;
     $('dots').replaceChildren(...Array.from({ length: count }, (_, n) => {
       const dot = document.createElement('i');
       dot.className = n <= inDay ? 'on' : '';
@@ -77,7 +83,7 @@
   }
   function restart() {
     time = 0; started = false; finished = false; previous = null; cam = 0; slide = 1; lean = 0; peek = 0; note = ''; noteTime = 0;
-    whole = first % PER_DAY === 0;
+    whole = first === startOf(dayOf(first));
     enter(first);
     $('state').textContent = '';
   }
@@ -135,12 +141,12 @@
     if (!game) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    const hour = index % PER_DAY;
+    const hour = hourOf(index);
     // lo andado en total: así el fondo no salta al cambiar de habitación
     const walk = index * W + game.melon.x;
     // mientras la cámara se desliza, el cielo pasa poco a poco de una hora a la siguiente
     if (cam < 0 && previous) {
-      const before = (index - 1) % PER_DAY, mix = Math.max(0, Math.min(1, 1 + cam / W));
+      const before = hourOf(index - 1), mix = Math.max(0, Math.min(1, 1 + cam / W));
       const sun = sunBetween(before, hour, mix); // un solo sol, que viaja
       drawBackdrop(ctx, game.cfg, walk, before, 1, sun);
       drawBackdrop(ctx, game.cfg, walk, hour, mix, sun);
@@ -151,7 +157,12 @@
       if (x >= W || x + W <= 0) return;
       ctx.save();
       ctx.translate(x, 0);
-      drawScene(ctx, g.room, g.melon, sprites, view, g.sand, state);
+      let melon = g.melon;
+      if (g === game && hop && slide < 1) { // sube a la repisa dando un salto
+        const k = slide;
+        melon = { ...melon, x: hop.x + (melon.x - hop.x) * k, y: hop.y + (melon.y - hop.y) * k - 120 * k * (1 - k), angle: melon.angle + k * Math.PI * 2 };
+      }
+      drawScene(ctx, g.room, melon, sprites, view, g.sand, state);
       ctx.restore();
     };
     if (cam < 0) room(previous, -W, { still: true });
@@ -170,7 +181,7 @@
     if (!rooms.length) return;
     const asked = rooms.findIndex(r => r.id === query.get('desde'));
     // sin pedir ninguna, se empieza por el último día abierto
-    first = asked >= 0 ? asked : Math.min(saved().open, days() - 1) * PER_DAY;
+    first = asked >= 0 ? asked : startOf(Math.min(saved().open, days() - 1));
     sprites = makeSprites(CONFIG.melonSize, CONFIG.melonSize / CONFIG.ratio);
     restart();
   }
